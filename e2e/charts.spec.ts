@@ -55,6 +55,10 @@ test('design map: draws, arrows then Enter and a click choose gap and wavelength
   await expect(page.locator('.readout')).toContainText('Gap 11 nm, wavelength 1200 nm')
   await page.keyboard.press('Enter')
   await expect(page.locator('#field-gap')).toHaveValue('11')
+  const frame = (await canvas.boundingBox())!
+  await page.mouse.click(frame.x + 30, frame.y + 12) // the title: not a cell
+  await page.mouse.click(frame.x + 120, frame.y + 28) // the legend
+  await expect(page.locator('#field-gap')).toHaveValue('11')
   await expect(page.locator('[data-tour="step-laser"]')).toContainText('1200 nm')
   const box = (await canvas.boundingBox())!
   await page.mouse.click(box.x + 53, box.y + box.height - 33) // lowest gap, shortest wavelength

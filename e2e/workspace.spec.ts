@@ -227,3 +227,37 @@ test('digits align in columns', async ({ page }) => {
   expect(await page.evaluate(() => document.fonts.check('13px "Atkinson Hyperlegible Next"'))).toBe(true)
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5)
 })
+
+test('every computed value in the settings carries its provenance', async ({ page }) => {
+  const badges = (label: string) => page.locator('.settings .line', { hasText: label }).locator('.badge')
+  await step(page, 'current').click()
+  for (const label of ['Response amplitude', 'Response at the selected CEP', 'Local field at the pulse centre'])
+    await expect(badges(label), label).toHaveText('Estimated')
+  await mode(page, 'Experimental')
+  await step(page, 'current').click()
+  await expect(badges('Predicted amplitude')).toHaveText('Estimated')
+  await expect(badges('Measured amplitude (mock)')).toHaveText('Mock measured')
+  await expect(badges('Difference, RMS over predicted')).toHaveText('Mock measured')
+  await step(page, 'antenna').click()
+  await expect(badges('Health')).toHaveText('Mock measured')
+  await expect(badges('Recorded pulses')).toHaveText('Mock measured')
+})
+
+test('typing a threshold moves the other one only for the value finally entered', async ({ page }) => {
+  await mode(page, 'Experimental')
+  await step(page, 'decision').click()
+  await page.locator('.settings').getByText('More settings').click()
+  const warn = numberInput(page, 'warn'), critical = numberInput(page, 'critical')
+  const retype = async (text: string) => {
+    await critical.focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await critical.pressSequentially(text)
+    await critical.blur()
+  }
+  await retype('100') // passes through "10", below the service threshold of 15
+  await expect(critical).toHaveValue('100'); await expect(warn).toHaveValue('15')
+  await retype('999') // invalid: both come back
+  await expect(critical).toHaveValue('100'); await expect(warn).toHaveValue('15')
+  await retype('12') // really below: the service threshold moves under it
+  await expect(critical).toHaveValue('12'); await expect(warn).toHaveValue('11')
+})

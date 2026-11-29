@@ -33,6 +33,8 @@ interface Internals {
   storedIds(): string[]
   /** True when storage holds another version of this antenna than the last one seen here. */
   changedElsewhere(r: AssetRecord): boolean
+  /** The design that belongs to the user: during a mission, the one kept aside. */
+  ownDesign(): { design: Design; scenario: Scenario }
 }
 const internals = new WeakMap<Store, Internals>()
 const canonical = (r: AssetRecord) => { const p = parseRecord(r); return p.ok ? JSON.stringify(p.value) : '' }
@@ -53,17 +55,21 @@ export function createStore(storage: Storage | null, now: () => string): Store {
     mission: null, notice: null, storageOk: loaded.ok,
   }
   const listeners = new Set<(s: AppState, prev: AppState) => void>()
+  let movedOn = false // the design was edited after a mission ended, while its offer was still open
+  const ownDesign = () => {
+    const { design, scenario } = state.mission && !movedOn ? state.mission.saved : state
+    return { design, scenario }
+  }
 
   const store: Store = {
     get: () => state,
     set(patch) {
       const prev = state
       state = { ...state, ...patch }
-      if ((['design', 'scenario', 'moreOpen', 'introSeen', 'mission'] as const).some((k) => state[k] !== prev[k])) {
-        // during a mission the user's own design is the one to keep
-        const own = state.mission?.saved ?? state
-        savePrefs(storage, { design: own.design, scenario: own.scenario, moreOpen: state.moreOpen, introSeen: state.introSeen })
-      }
+      if (state.mission !== prev.mission) movedOn = false
+      else if (state.mission?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
+      if ((['design', 'scenario', 'moreOpen', 'introSeen', 'mission'] as const).some((k) => state[k] !== prev[k]))
+        savePrefs(storage, { ...ownDesign(), moreOpen: state.moreOpen, introSeen: state.introSeen })
       listeners.forEach((fn) => fn(state, prev))
     },
     dispatch(a) {
@@ -87,6 +93,7 @@ export function createStore(storage: Storage | null, now: () => string): Store {
   }
 
   const own: Internals = {
+    ownDesign,
     save(r, serviced) {
       const saved = saveRecord(storage, r, { serviced })
       if (!saved) {
@@ -129,6 +136,8 @@ function park(st: Store): AssetRecord {
   st.dispatch({ type: 'stop' })
   return internals.get(st)!.save(st.get().session.record)
 }
+
+export const ownDesign = (st: Store) => internals.get(st)!.ownDesign()
 
 /** Leaves the current antenna and opens a session on another record. */
 export function openRecord(st: Store, record: AssetRecord): void {

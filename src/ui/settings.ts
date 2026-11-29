@@ -1,10 +1,10 @@
 // Left panel: the settings of the selected loop step, essential first, the rest under "More settings".
 import { residualPct } from '../adapters/mock'
 import { exposureSeconds } from '../physics/proxy'
-import { RANGES, type Design, type Metal, type Scenario } from '../physics/types'
+import { RANGES, type Design, type Metal, type Provenance, type Scenario } from '../physics/types'
 import { activeResult, selectAsset, setMode, type AppState, type StepId, type Store } from '../state'
 import { degradation, type Controls } from '../twin/session'
-import { h, numberField, readLine, setText, type View } from './dom'
+import { h, numberField, PROVENANCE, readLine, setText, type View } from './dom'
 import { richText } from './explain'
 import { STEPS } from './loop'
 
@@ -48,12 +48,19 @@ type Panel = (store: Store, step: StepId, add: Add) => HTMLElement[]
 
 const note = (text: string) => h('p', { className: 'note' }, ...richText(text))
 
+/** A computed value, with its provenance badge. */
+function result(provenance: Provenance, label: string, value: () => string): View {
+  const view = readLine(label, value)
+  view.el.append(h('span', { className: 'badge', 'data-provenance': provenance }, PROVENANCE[provenance]))
+  return view
+}
+
 const modeling: Panel = (store, step, add) => {
   const design = (k: Exclude<keyof Design, 'material'>) =>
     add(numberField(k, () => store.get().design[k], (v) => store.set({ design: { ...store.get().design, [k]: v } })))
   const scenario = (k: keyof Scenario) =>
     add(numberField(k, () => store.get().scenario[k], (v) => store.set({ scenario: { ...store.get().scenario, [k]: v } })))
-  const read = (label: string, value: (s: AppState) => string) => add(readLine(label, () => value(store.get())))
+  const read = (label: string, value: (s: AppState) => string) => add(result('estimated', label, () => value(store.get())))
 
   switch (step) {
     case 'laser':
@@ -84,6 +91,19 @@ const experimental: Panel = (store, step, add) => {
   const control = (k: keyof Controls) =>
     add(numberField(k, () => record().controls[k], (v) => store.dispatch({ type: 'controls', patch: { [k]: v } })))
   const read = (label: string, value: (s: AppState) => string) => add(readLine(label, () => value(store.get())))
+  const mock = (label: string, value: (s: AppState) => string) => add(result('mock-measured', label, () => value(store.get())))
+  const threshold = (k: 'warn' | 'critical') => {
+    const other = k === 'warn' ? 'critical' : 'warn'
+    let kept: number | undefined
+    const view = numberField(k, () => record().controls[k], (v) => {
+      // put the other threshold back first: only the value finally entered may move it, not the digits on the way
+      if (kept !== undefined) store.dispatch({ type: 'controls', patch: { [other]: kept } })
+      store.dispatch({ type: 'controls', patch: { [k]: v } })
+    })
+    view.el.addEventListener('focusin', () => { kept ??= record().controls[other] })
+    view.el.addEventListener('focusout', (e) => { if (!view.el.contains(e.relatedTarget as Node | null)) kept = undefined })
+    return add(view)
+  }
 
   switch (step) {
     case 'laser': {
@@ -94,20 +114,20 @@ const experimental: Panel = (store, step, add) => {
     }
     case 'antenna':
       return [add(assetSelect(store)),
-        read('Health', (s) => {
+        mock('Health', (s) => {
           const worn = degradation(s.session)
           const { warn, critical } = s.session.record.controls
           const word = s.session.record.safePause ? 'Critical, in Safe Pause' : worn >= critical ? 'Critical' : worn >= warn ? 'Service recommended' : 'Normal'
           return `${Math.round(s.session.record.sensitivity)}% sensitivity, ${word}`
         }),
-        read('Recorded pulses', (s) => s.session.record.totalPulses.toExponential(2)),
+        mock('Recorded pulses', (s) => s.session.record.totalPulses.toExponential(2)),
         disclosure(store, 'experimental-antenna', 'More settings', h('h3', {}, 'Record history'), add(historyList(store)))]
     case 'current': {
       const amplitude = (sensitivity: number, s: AppState) => ((activeResult(s).response * sensitivity) / 100).toFixed(3)
       return [note('Normalized synthetic current. No instrument is connected.'),
-        read('Predicted amplitude', (s) => amplitude(s.session.record.refSensitivity, s)),
-        read('Measured amplitude (mock)', (s) => (residualPct(activeResult(s), s.session) === null ? '—' : amplitude(s.session.record.sensitivity, s))),
-        read('Difference, RMS over predicted', (s) => {
+        add(result('estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
+        mock('Measured amplitude (mock)', (s) => (residualPct(activeResult(s), s.session) === null ? '—' : amplitude(s.session.record.sensitivity, s))),
+        mock('Difference, RMS over predicted', (s) => {
           const residual = residualPct(activeResult(s), s.session)
           return residual === null ? '—' : `${residual.toFixed(1)}%`
         })]
@@ -134,8 +154,8 @@ const experimental: Panel = (store, step, add) => {
       ]
     }
     case 'decision':
-      return [control('tolCep'), control('tolCeo'), read('Corrections', (s) => String(s.session.record.corrections)),
-        disclosure(store, 'experimental-decision', 'More settings', control('warn'), control('critical'))]
+      return [control('tolCep'), control('tolCeo'), mock('Corrections', (s) => String(s.session.record.corrections)),
+        disclosure(store, 'experimental-decision', 'More settings', threshold('warn'), threshold('critical'))]
   }
 }
 

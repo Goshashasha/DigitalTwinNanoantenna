@@ -122,9 +122,12 @@ export function mapView(store: Store, say: (text: string) => void): View {
 
   const show = (next: typeof cursor) => { cursor = next; update(); say(next ? describe(next.gap, next.lambda) : '') }
   const choose = (cell: { gap: number; lambda: number }) => store.set({ design: { ...store.get().design, ...cell } })
-  const under = (e: MouseEvent) => cellAt(
-    (e.offsetX - MARGIN.left) / Math.max(1, canvas.clientWidth - MARGIN.left - MARGIN.right),
-    1 - (e.offsetY - MARGIN.top) / Math.max(1, canvas.clientHeight - MARGIN.top - MARGIN.bottom))
+  /** The cell under the pointer, none over the title, the legend or the axes. */
+  const under = (e: MouseEvent) => {
+    const fx = (e.offsetX - MARGIN.left) / Math.max(1, canvas.clientWidth - MARGIN.left - MARGIN.right)
+    const fy = 1 - (e.offsetY - MARGIN.top) / Math.max(1, canvas.clientHeight - MARGIN.top - MARGIN.bottom)
+    return fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 ? cellAt(fx, fy) : undefined
+  }
   const nearest = () => {
     const { design } = store.get()
     return { gap: Math.round(design.gap), lambda: LAMBDAS[index((design.lambda - LAMBDAS[0]! + 10) / 1120, LAMBDAS.length)]! }
@@ -132,7 +135,7 @@ export function mapView(store: Store, say: (text: string) => void): View {
 
   canvas.addEventListener('pointermove', (e) => show(under(e)))
   canvas.addEventListener('pointerleave', () => show(undefined))
-  canvas.addEventListener('click', (e) => choose(under(e)))
+  canvas.addEventListener('click', (e) => { const cell = under(e); if (cell) choose(cell) })
   canvas.addEventListener('focus', () => show(cursor ?? nearest()))
   canvas.addEventListener('blur', () => show(undefined))
   canvas.addEventListener('keydown', (e) => {

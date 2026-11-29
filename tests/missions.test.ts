@@ -152,3 +152,21 @@ test('switching mode or antenna by hand leaves the mission with a notice, and st
   const store = open(); startMission(store, 'drift'); selectAsset(store, 'ANT-002')
   expect(store.get().session.record.id).toBe('ANT-002')
 })
+
+test('edits made after a mission ended are kept on reload and offered back by the next mission', () => {
+  const st = memoryStorage()
+  const store = open(st); design(store, { gap: 33 })
+  startMission(store, 'tune'); setMode(store, 'experimental') // left by hand
+  expect(loadPrefs(st).design.gap).toBe(33) // nothing edited yet: the earlier design is still the saved one
+  setMode(store, 'modeling'); design(store, { gap: 44 })
+  expect(loadPrefs(st).design.gap).toBe(44)
+  expect(open(st).get().design.gap).toBe(44)
+  startMission(store, 'drift'); leaveMission(store, true)
+  expect(store.get().design.gap).toBe(44)
+})
+
+test('an antenna chosen after a mission ended is the one the next mission returns to', () => {
+  const store = open(); startMission(store, 'drift'); selectAsset(store, 'ANT-002')
+  startMission(store, 'ageing'); leaveMission(store, false)
+  expect(store.get().session.record.id).toBe('ANT-002')
+})
