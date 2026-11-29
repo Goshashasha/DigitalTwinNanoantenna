@@ -1,0 +1,200 @@
+import type { Page } from '@playwright/test'
+import { expect, mode, numberInput, primary, step, tabTo, test } from './app'
+
+async function startExperiment(page: Page) {
+  await mode(page, 'Experimental')
+  await expect(primary(page)).toHaveText('Connect antenna')
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Calibrating…')
+  await expect(primary(page)).toBeDisabled()
+  await expect(primary(page)).toHaveText('Start experiment', { timeout: 3000 })
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Stop experiment')
+}
+const bench = async (page: Page, id: string) => {
+  const preset = page.locator(`[data-tour="bench-${id}"]`)
+  if (!(await preset.isVisible())) await page.getByText('Test bench', { exact: true }).click()
+  await preset.click()
+}
+
+test('connect, start, frequency drift is corrected, stop', async ({ page }) => {
+  await startExperiment(page)
+  await bench(page, 'frequency')
+  await expect(page.locator('.log')).toContainText('Mock laser correction: CEO deviation 4.0 Hz', { timeout: 4000 })
+  await expect(step(page, 'decision')).toContainText('1 correction')
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Start experiment')
+})
+
+test('severe wear → Safe Pause; reload; button is still "Service antenna"; service; start', async ({ page }) => {
+  await startExperiment(page)
+  await bench(page, 'severe-wear')
+  await expect(primary(page)).toHaveText('Service antenna', { timeout: 4000 })
+  await expect(page.getByRole('alert')).toContainText('Safe Pause')
+  await page.reload()
+  await mode(page, 'Experimental')
+  await expect(primary(page)).toHaveText('Service antenna')
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Start experiment', { timeout: 3000 })
+  await expect(page.getByRole('alert')).toBeEmpty()
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Stop experiment')
+})
+
+test('typing "" , "-" and "999" in Gap keeps 10 and shows the accepted range', async ({ page }) => {
+  const gap = numberInput(page, 'gap')
+  const range = page.getByText('Enter a value between 3 and 60 nm')
+  const kept = async () => {
+    await expect(range).toBeVisible()
+    await expect(step(page, 'antenna')).toContainText('10 nm gap')
+    await gap.blur()
+    await expect(gap).toHaveValue('10')
+    await expect(range).toBeHidden()
+  }
+  await gap.fill('')
+  await kept()
+  await gap.fill('')
+  await gap.pressSequentially('-')
+  await kept()
+  await gap.fill('999')
+  await kept()
+})
+
+const settings: [mode: 'Modeling' | 'Experimental', step: string, targets: string[]][] = [
+  ['Modeling', 'laser', ['#field-lambda', '#field-duration', '#field-cep', '#field-energy', '#field-pol', '#field-rep']],
+  ['Modeling', 'antenna', ['#field-gap', '#field-length', '#field-material', '#field-radius', '#field-wear', '#field-pulses', 'text=Exposure time']],
+  ['Modeling', 'current', ['text=Response amplitude']],
+  ['Experimental', 'laser', ['#field-targetCep', '#field-targetCeo', 'text=Repetition rate']],
+  ['Experimental', 'antenna', ['#field-asset', 'text=Health', 'text=Recorded pulses', 'text=Record history']],
+  ['Experimental', 'current', ['text=Predicted amplitude', 'text=Measured amplitude (mock)', 'text=Difference, RMS over predicted']],
+  ['Experimental', 'twin', ['text=Calibration age', '[data-tour="calibrate"]', '#field-interval']],
+  ['Experimental', 'decision', ['#field-tolCep', '#field-tolCeo', 'text=Corrections', '#field-warn', '#field-critical']],
+]
+
+test('every setting of spec table 5.3 is reachable in at most two clicks after choosing a mode', async ({ page }) => {
+  for (const [name, id, targets] of settings) {
+    for (const target of targets) {
+      await page.evaluate(() => localStorage.setItem('phz-prefs-v1', JSON.stringify({ introSeen: true })))
+      await page.reload()
+      await mode(page, name)
+      let clicks = 0
+      await step(page, id).click(); clicks++
+      const wanted = page.locator('.settings').locator(target).first()
+      if (!(await wanted.isVisible())) {
+        const closed = page.locator('.settings details', { has: page.locator(target) }).first()
+        await closed.locator('summary').click(); clicks++
+      }
+      await expect(wanted, `${name} ${id} ${target}`).toBeVisible()
+      expect(clicks).toBeLessThanOrEqual(2)
+    }
+  }
+})
+
+test('Modeling twin and decision steps explain themselves and lead to Experimental', async ({ page }) => {
+  await step(page, 'twin').click()
+  await expect(page.locator('.settings')).toContainText('no physical antenna')
+  await page.getByRole('button', { name: 'Go to Experimental' }).click()
+  await expect(primary(page)).toHaveText('Connect antenna')
+})
+
+test('no horizontal scroll at 1280, columns stacked at 900', async ({ page }) => {
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  for (const name of ['Modeling', 'Experimental'] as const) {
+    await mode(page, name)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    expect(await overflow()).toBeLessThanOrEqual(0)
+    const [left, center] = [(await page.locator('.left').boundingBox())!, (await page.locator('.center').boundingBox())!]
+    expect(center.x).toBeGreaterThanOrEqual(left.x + left.width)
+    await page.setViewportSize({ width: 900, height: 800 })
+    expect(await overflow()).toBeLessThanOrEqual(0)
+    const boxes = await Promise.all(['.left', '.center', '.right'].map(async (c) => (await page.locator(c).boundingBox())!))
+    expect(boxes[1]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height - 1)
+    expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height - 1)
+  }
+})
+
+test('keyboard only: reach mode, steps, settings, primary action, File menu', async ({ page }) => {
+  const experimental = page.getByRole('button', { name: 'Experimental', exact: true })
+  await tabTo(page, experimental)
+  await page.keyboard.press('Enter')
+  await expect(primary(page)).toHaveText('Connect antenna')
+  const file = page.getByRole('button', { name: 'File' })
+  await tabTo(page, file)
+  await page.keyboard.press('Enter')
+  await tabTo(page, page.getByRole('button', { name: 'Export design' }))
+  await page.keyboard.press('Escape')
+  await expect(file).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Export design' })).toBeHidden()
+  await tabTo(page, step(page, 'decision'))
+  await page.keyboard.press('Enter')
+  const tolerance = numberInput(page, 'tolCep')
+  await tabTo(page, tolerance)
+  await page.keyboard.press('ArrowUp')
+  await expect(tolerance).toHaveValue('6')
+  await tabTo(page, primary(page))
+  await page.keyboard.press('Enter')
+  await expect(primary(page)).toHaveText('Start experiment', { timeout: 3000 })
+  await expect(primary(page)).toBeFocused()
+  const outline = await primary(page).evaluate((el) => getComputedStyle(el).outlineStyle)
+  expect(outline).not.toBe('none')
+})
+
+test('import of a wrong file shows the reason and keeps the design', async ({ page }) => {
+  await numberInput(page, 'gap').fill('18')
+  const load = async (content: string) => {
+    await page.getByRole('button', { name: 'File' }).click()
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Import design' }).click()
+    await (await chooser).setFiles({ name: 'wrong.json', mimeType: 'application/json', buffer: Buffer.from(content) })
+  }
+  await load('{"design":{"gap":2}}')
+  await expect(page.locator('.notice').filter({ hasText: 'Import refused' })).toContainText('design.gap')
+  await load('not json')
+  await expect(page.locator('.notice').filter({ hasText: 'Import refused' })).toContainText('not valid JSON')
+  await expect(numberInput(page, 'gap')).toHaveValue('18')
+})
+
+test('exported design can be imported again; register opens a new antenna', async ({ page }) => {
+  await numberInput(page, 'gap').fill('21')
+  await page.getByRole('button', { name: 'File' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export design' }).click()
+  const path = await (await download).path()
+  await primary(page).click()
+  await expect(numberInput(page, 'gap')).toHaveValue('10')
+  await page.getByRole('button', { name: 'File' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Import design' }).click()
+  await (await chooser).setFiles(path)
+  await expect(numberInput(page, 'gap')).toHaveValue('21')
+  await page.getByRole('button', { name: 'File' }).click()
+  await page.getByRole('button', { name: 'Register design as a new antenna' }).click()
+  await expect(page.locator('#field-asset')).toHaveValue('ANT-003')
+})
+
+test('a Safe Pause set in another tab reaches this one and is not erased', async ({ page, context }) => {
+  await startExperiment(page)
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await startExperiment(other)
+  await bench(other, 'severe-wear')
+  await expect(primary(other)).toHaveText('Service antenna', { timeout: 4000 })
+  await expect(primary(page)).toHaveText('Service antenna', { timeout: 4000 })
+  await page.reload()
+  await mode(page, 'Experimental')
+  await expect(primary(page)).toHaveText('Service antenna')
+})
+
+test('digits align in columns', async ({ page }) => {
+  await page.evaluate(() => document.fonts.ready)
+  const widths = await page.evaluate(() => ['1111111111', '0000000000', '8888888888'].map((text) => {
+    const span = document.createElement('span')
+    span.textContent = text
+    document.body.append(span)
+    const width = span.getBoundingClientRect().width
+    span.remove()
+    return width
+  }))
+  expect(await page.evaluate(() => document.fonts.check('13px "Atkinson Hyperlegible Next"'))).toBe(true)
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.5)
+})

@@ -1,0 +1,38 @@
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+export const APP = pathToFileURL(resolve('phz-twin.html')).href
+
+/** A page that fails the test on any console error or network request. Introduction already seen by default. */
+export const test = base.extend<{ seen: boolean; problems: string[] }>({
+  seen: [true, { option: true }],
+  problems: [async ({}, use) => { await use([]) }, { scope: 'test' }],
+  page: async ({ page, seen, problems }, use) => {
+    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
+    page.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
+    page.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) problems.push(`request: ${r.url()}`) })
+    if (seen)
+      await page.addInitScript(() => {
+        if (!localStorage.getItem('phz-prefs-v1')) localStorage.setItem('phz-prefs-v1', JSON.stringify({ introSeen: true }))
+      })
+    await page.goto(APP)
+    await use(page)
+    expect(problems).toEqual([])
+  },
+})
+export { expect }
+
+export const mode = (page: Page, name: 'Modeling' | 'Experimental') => page.getByRole('button', { name, exact: true }).click()
+export const step = (page: Page, id: string) => page.locator(`[data-tour="step-${id}"]`)
+export const primary = (page: Page) => page.locator('[data-tour="primary"]')
+export const numberInput = (page: Page, key: string) => page.locator(`#field-${key}`)
+
+/** Presses Tab until the locator has the focus. */
+export async function tabTo(page: Page, target: Locator, limit = 80) {
+  for (let i = 0; i < limit; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error(`not reachable by Tab: ${target}`)
+}

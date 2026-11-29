@@ -1,1 +1,37 @@
-document.getElementById('app')!.textContent = 'PHz Twin'
+import { createStore, onExternalChange } from './state'
+import { loadRecords } from './storage/records'
+import './styles.css'
+import { mountBench } from './ui/bench'
+import { mountFileMenu } from './ui/fileMenu'
+import { mountLog } from './ui/log'
+import { mountLoop } from './ui/loop'
+import { mountPrimary } from './ui/primary'
+import { mountSettings } from './ui/settings'
+import { mountShell } from './ui/shell'
+
+function browserStorage(): Storage | null {
+  try { return window.localStorage } catch { return null }
+}
+
+const storage = browserStorage()
+const store = createStore(storage, () => new Date().toISOString())
+const slots = mountShell(document.getElementById('app')!, store)
+mountFileMenu(slots.actions, store)
+mountLoop(slots.loop, store)
+mountSettings(slots.settings, store)
+mountPrimary(slots.primary, store)
+mountBench(slots.bench, store)
+mountLog(slots.log, store)
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'phz-assets-v2' || e.key === null) onExternalChange(store, loadRecords(storage).records)
+})
+
+// one tick per second; restarted when a calibration begins so that it lasts a full second
+let timer = 0
+function startTimer() {
+  clearInterval(timer)
+  timer = window.setInterval(() => { if (store.get().mode === 'experimental') store.dispatch({ type: 'tick' }) }, 1000)
+}
+store.subscribe((s, prev) => { if (s.session.status === 'calibrating' && prev.session.status !== 'calibrating') startTimer() })
+startTimer()

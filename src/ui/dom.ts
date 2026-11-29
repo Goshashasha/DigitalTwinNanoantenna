@@ -1,0 +1,65 @@
+import { RANGES, type Provenance } from '../physics/types'
+
+export const PROVENANCE: Record<Provenance, string> = { estimated: 'Estimated', simulated: 'Simulated', 'mock-measured': 'Mock measured' }
+
+/** Creates an element. Hyphenated keys, role and for are attributes; the rest are properties. */
+export function h(tag: string, props: object = {}, ...children: (Node | string)[]): HTMLElement {
+  const el = document.createElement(tag)
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined) continue
+    if (key.includes('-') || key === 'role' || key === 'for') el.setAttribute(key, String(value))
+    else (el as unknown as Record<string, unknown>)[key] = value
+  }
+  el.append(...children)
+  return el
+}
+
+/** Writes only on change, so live regions announce once. */
+export const setText = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text }
+
+export type View = { el: HTMLElement; update(): void }
+
+/** Label, number box and slider for one ranged value. Keeps the last valid value while the text is invalid. */
+export function numberField(key: keyof typeof RANGES, get: () => number, set: (v: number) => void): View {
+  const { label, unit, min, max, step } = RANGES[key]
+  const id = `field-${key}`
+  const shared = { min: String(min), max: String(max), step: String(step) }
+  const number = h('input', { type: 'number', id, ...shared, inputMode: 'decimal', 'aria-describedby': `${id}-error` }) as HTMLInputElement
+  const range = h('input', { type: 'range', ...shared, 'aria-label': unit ? `${label} (${unit}) slider` : `${label} slider` }) as HTMLInputElement
+  const error = h('p', { id: `${id}-error`, className: 'field-error', hidden: true }, `Enter a value between ${min} and ${max}${unit && ` ${unit}`}`)
+  const el = h('div', { className: 'field', 'data-tour': key },
+    h('label', { for: id }, label, h('span', { className: 'unit' }, unit)), number, range, error)
+  const shown = () => String(Math.round(get() * 1000) / 1000)
+  const invalid = (bad: boolean) => { error.hidden = !bad; number.setAttribute('aria-invalid', String(bad)) }
+
+  number.addEventListener('input', () => {
+    const value = Number(number.value)
+    const ok = number.value.trim() !== '' && Number.isFinite(value) && value >= min && value <= max
+    invalid(!ok)
+    if (ok) { set(value); range.value = number.value }
+  })
+  number.addEventListener('blur', () => { invalid(false); number.value = shown() })
+  range.addEventListener('input', () => { invalid(false); set(Number(range.value)); number.value = shown() })
+
+  const update = () => {
+    if (document.activeElement !== number) { number.value = shown(); invalid(false) }
+    range.value = String(get())
+  }
+  update()
+  return { el, update }
+}
+
+/** Label and read-only value. */
+export function readLine(label: string, value: () => string): View {
+  const out = h('span', { className: 'value' })
+  const el = h('div', { className: 'line' }, h('span', {}, label), out)
+  const update = () => setText(out, value())
+  update()
+  return { el, update }
+}
+
+export function download(name: string, content: unknown): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 2)], { type: 'application/json' }))
+  h('a', { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

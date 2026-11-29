@@ -22,6 +22,7 @@ export interface AssetRecord {
 export interface Session {
   record: AssetRecord; status: Status; autoCalibrating: boolean; calibrationRequested: boolean
   actualCep: number; actualCeo: number; elapsed: number; lastCalibration: number; lastDisturbance: number | null
+  lastCorrection: number | null // elapsed second of the latest correction
 }
 export type Action =
   | { type: 'connect' | 'start' | 'stop' | 'calibrate' | 'service' | 'tick' }
@@ -42,7 +43,7 @@ export function createRecord(id: string, design: Design): AssetRecord {
 export function createSession(record: AssetRecord): Session {
   return {
     record, status: record.safePause ? 'safe-pause' : 'disconnected', autoCalibrating: false, calibrationRequested: false,
-    actualCep: wrap(record.controls.targetCep), actualCeo: record.controls.targetCeo, elapsed: 0, lastCalibration: 0, lastDisturbance: null,
+    actualCep: wrap(record.controls.targetCep), actualCeo: record.controls.targetCeo, elapsed: 0, lastCalibration: 0, lastDisturbance: null, lastCorrection: null,
   }
 }
 
@@ -144,7 +145,7 @@ function correct(s: Session, now: string): Session {
   ].filter((q) => Math.abs(q.dev) > 1e-9)
   const list = (value: (q: (typeof moved)[number]) => number) => moved.map((q) => `${value(q).toFixed(1)}${q.unit}`).join(', ')
   const corrected: Session = {
-    ...s, actualCep: wrap(targetCep), actualCeo: targetCeo, record: { ...s.record, corrections: s.record.corrections + 1 },
+    ...s, actualCep: wrap(targetCep), actualCeo: targetCeo, lastCorrection: s.elapsed, record: { ...s.record, corrections: s.record.corrections + 1 },
   }
   return log(corrected, now, 'correction', `Mock laser correction: ${moved.map((q) => `${q.name} deviation ${q.dev.toFixed(1)}${q.unit}`).join(', ')}`, {
     before: list((q) => q.before),
