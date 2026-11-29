@@ -63,6 +63,8 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
   const noticeText = h('span', { role: 'status' })
   const notice = h('p', { className: 'notice' }, noticeText,
     h('button', { type: 'button', onclick: () => store.set({ notice: null }) }, 'Dismiss'))
+  const help = h('button', { type: 'button', onclick: () => store.set({ introOpen: true }) }, 'Help')
+  slots.actions.append(help)
   const numbers = h('dl', { className: 'metrics' })
   slots.numbers.append(h('h2', {}, 'Key numbers'), numbers)
 
@@ -81,6 +83,7 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
   const update = () => {
     const s = store.get()
     el.dataset.mode = s.mode
+    el.dataset.mission = s.mission?.id ?? ''
     for (const { mode, button } of modes) button.setAttribute('aria-pressed', String(s.mode === mode))
     const experimental = s.mode === 'experimental'
     const label = { disconnected: 'Disconnected', calibrating: 'Calibrating', ready: 'Ready', running: 'Running', 'safe-pause': 'Safe Pause' }

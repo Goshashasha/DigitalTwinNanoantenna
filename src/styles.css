@@ -134,6 +134,18 @@ summary { padding: 4px 0; font-weight: 700; }
 .log li[data-kind='warning'] { border-left: 3px solid var(--service); padding-left: 6px; }
 .log li[data-kind='safe-pause'] { border-left: 3px solid var(--critical); padding-left: 6px; }
 
+/* introduction: the 3D view takes the whole window, the rest of the page is inert */
+#app[data-intro] .scene { position: fixed; inset: 0; z-index: 20; background: #17191c; }
+#app[data-intro] :is(.scene-bar, .timeline-bar, .labels, .legend, .scene-status, .scene-note) { display: none; }
+.intro { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--edge); padding: 16px 20px; }
+.intro.alone { box-shadow: 0 0 0 100vmax var(--bg); top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.intro h2 { font-size: 18px; border: 0; margin: 0 0 4px; }
+.intro-scale { color: var(--text-2); }
+.intro-text { font-size: 15px; margin-bottom: 8px; }
+.intro-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; flex-wrap: wrap; }
+.intro-actions .skip { margin-right: auto; }
+.intro-actions .primary { width: auto; padding: 6px 16px; }
+
 /* explanations and terms */
 .sentences p { margin-bottom: 7px; }
 .sentences p[data-tone='service'] { border-left: 3px solid var(--service); padding-left: 7px; }

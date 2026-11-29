@@ -11,6 +11,7 @@ import { h, PROVENANCE, setText } from '../ui/dom'
 import { diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
 import { THICKNESS, triangleOutline } from './geometry'
+import { createIntro } from './intro'
 
 export const METALS: Record<Metal, string> = { Au: '#d4a65a', Ag: '#c9cdd2', Cu: '#c47f52', Al: '#a9afb5' }
 const UNAVAILABLE = '3D view unavailable in this browser. Charts and controls still work.'
@@ -178,6 +179,8 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const active = () => (store.get().view.camera === 'top' ? orthographic : perspective)
   const controls = () => (store.get().view.camera === 'top' ? pan : orbit)
 
+  let journey: ReturnType<typeof createIntro> | undefined // built when the introduction first opens
+  let touring = false
   let frames = 0
   let pending = 0
   let lost = false
@@ -185,6 +188,13 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const draw = () => {
     pending = 0
     if (lost) return
+    if (touring) {
+      const travelling = journey!.frame(performance.now())
+      renderer.render(journey!.scene, journey!.camera)
+      canvas.dataset.frames = String(++frames)
+      if (travelling) render()
+      return
+    }
     renderer.render(scene, active())
     renderer.getSize(size)
     for (const [node, at] of anchors) {
@@ -372,16 +382,32 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     size.set(clientWidth, clientHeight)
     perspective.aspect = clientWidth / clientHeight
     perspective.updateProjectionMatrix()
+    if (journey) { journey.camera.aspect = perspective.aspect; journey.camera.updateProjectionMatrix() }
     // the first fit needs the real aspect ratio; later resizes keep the user's viewpoint
-    if (!sized) { sized = true; preset(store.get().view.camera) } else frustum()
+    if (touring) frustum()
+    else if (!sized) { sized = true; preset(store.get().view.camera) } else frustum()
     draw()
   }).observe(viewport)
   store.subscribe(() => { if (!lost) update() })
   update()
 
   return {
-    focusStop: () => {}, // the introduction stops come with the introduction
-    leaveIntro: () => {},
+    focusStop(i, animate) {
+      if (!journey) {
+        journey = createIntro()
+        journey.camera.aspect = perspective.aspect
+        journey.camera.updateProjectionMatrix()
+      }
+      touring = true
+      journey.go(i, animate)
+      render()
+    },
+    leaveIntro() {
+      if (!touring) return
+      touring = false
+      sized = false // fit again once the view is back to its place
+      preset(store.get().view.camera)
+    },
   }
 }
 

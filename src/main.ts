@@ -1,4 +1,5 @@
 import { mountCharts } from './charts/mount'
+import { mountIntroduction } from './onboarding/introduction'
 import { mountScene } from './scene/antenna'
 import { createStore, onExternalChange } from './state'
 import { loadRecords } from './storage/records'
@@ -24,10 +25,11 @@ mountLoop(slots.loop, store)
 mountSettings(slots.settings, store)
 mountPrimary(slots.primary, store)
 mountCharts(slots.charts, store)
-mountScene(slots.scene, store)
+const scene = mountScene(slots.scene, store)
 mountBench(slots.bench, store)
 mountLog(slots.log, store)
 mountExplain(slots.explain, store)
+mountIntroduction(document.getElementById('app')!, store, scene) // last: it takes the focus
 
 window.addEventListener('storage', (e) => {
   if (e.key === 'phz-assets-v2' || e.key === null) onExternalChange(store, loadRecords(storage).records)
