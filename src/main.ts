@@ -4,6 +4,7 @@ import { createStore, onExternalChange } from './state'
 import { loadRecords } from './storage/records'
 import './styles.css'
 import { mountBench } from './ui/bench'
+import { mountExplain } from './ui/explain'
 import { mountFileMenu } from './ui/fileMenu'
 import { mountLog } from './ui/log'
 import { mountLoop } from './ui/loop'
@@ -26,6 +27,7 @@ mountCharts(slots.charts, store)
 mountScene(slots.scene, store)
 mountBench(slots.bench, store)
 mountLog(slots.log, store)
+mountExplain(slots.explain, store)
 
 window.addEventListener('storage', (e) => {
   if (e.key === 'phz-assets-v2' || e.key === null) onExternalChange(store, loadRecords(storage).records)

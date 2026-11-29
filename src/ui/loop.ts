@@ -3,6 +3,7 @@ import { residualPct } from '../adapters/mock'
 import { activeResult, type AppState, type StepId, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
+import { richText } from './explain'
 
 type LinkState = 'idle' | 'active' | 'broken' | 'blocked'
 export interface LoopModel {
@@ -135,7 +136,11 @@ export function mountLoop(el: HTMLElement, store: Store): void {
         if (state === 'active') link.classList.add('pulse')
       }
     }
-    message.textContent = model.message
+    // rebuilt only on change: it holds a focusable term
+    if (message.dataset.text !== model.message) {
+      message.dataset.text = model.message ?? ''
+      message.replaceChildren(...richText(model.message ?? ''))
+    }
   }
   store.subscribe(update)
   update()

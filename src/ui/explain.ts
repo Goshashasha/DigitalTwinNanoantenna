@@ -1,0 +1,153 @@
+// "What this means": plain sentences written by rules from the current state, and the term definitions.
+import { residualPct } from '../adapters/mock'
+import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
+import { activeResult, type AppState, type Store } from '../state'
+import { degradation, deviations } from '../twin/session'
+import { h } from './dom'
+
+type Tone = 'neutral' | 'service' | 'critical'
+type Sentence = { text: string; tone: Tone }
+const say = (text: string, tone: Tone = 'neutral'): Sentence => ({ text, tone })
+
+/** 1 to 3 sentences, most important first. */
+export function explain(s: AppState): Sentence[] {
+  return (s.mode === 'modeling' ? modeling(s) : experimental(s)).slice(0, 3)
+}
+
+function experimental(s: AppState): Sentence[] {
+  const { session } = s
+  const { status, record } = session
+  const { warn, critical, tolCep, tolCeo } = record.controls
+  const worn = degradation(session)
+  const percent = (v: number) => `${Math.round(v * 10) / 10}%`
+
+  if (status === 'safe-pause')
+    return [say(`Safe Pause: sensitivity fell to ${percent(record.sensitivity)} and the mock laser is stopped, so choose Service antenna, then start again.`, 'critical')]
+
+  const out: Sentence[] = []
+  if (worn >= warn)
+    out.push(say(`Service recommended: degradation is ${percent(worn)}, at or above the ${warn}% threshold, and Safe Pause follows at ${critical}%.`, 'service'))
+  if (status === 'disconnected')
+    return [...out, say('The antenna is not connected, so the model has no valid calibration: choose Connect antenna.')]
+  if (status === 'calibrating')
+    return [...out, say('Calibrating: the twin is recording the reference response of the antenna (mock).')]
+
+  const residual = residualPct(activeResult(s), session)!
+  if (residual > 5)
+    out.push(say(`Calibration needed if this lasts: measured and predicted current differ by ${residual.toFixed(1)}%, above 5%${status === 'running' ? ', and Calibrate now is in the Twin model step' : ', so choose Calibrate now in the Twin model step'}.`, 'service'))
+
+  const correction = record.events.find((e) => e.kind === 'correction')
+  if (status === 'running' && session.lastCorrection === session.elapsed && correction)
+    out.push(say(`Correction just made: the mock laser went from ${correction.before} back to the target ${correction.target}.`))
+
+  const off = deviations(session)
+  const moved = [
+    Math.abs(off.cep) > 0.05 && `${off.cep.toFixed(1)}° in phase`,
+    Math.abs(off.ceo) > 0.05 && `${off.ceo.toFixed(1)} Hz in frequency`,
+  ].filter(Boolean).join(' and ')
+  const outside = Math.abs(off.cep) > tolCep || Math.abs(off.ceo) > tolCeo
+  if (moved)
+    out.push(outside
+      ? say(`The laser is ${moved} from target, outside the tolerance of ±${tolCep}° and ±${tolCeo} Hz, so a correction is due on the next running second.`, 'service')
+      : say(`The laser is ${moved} from target, within tolerance (±${tolCep}°, ±${tolCeo} Hz), so the twin does nothing.`))
+  else if (status === 'running' && residual <= 5)
+    out.push(say(`Running normally: phase and frequency are on target and measured and predicted current differ by ${residual.toFixed(1)}%.`))
+
+  if (status === 'ready') out.push(say('Ready: the antenna is calibrated, so choose Start experiment.'))
+  if (!out.length) out.push(say(`Running: measured and predicted current differ by ${residual.toFixed(1)}%.`))
+  return out
+}
+
+function modeling(s: AppState): Sentence[] {
+  const r = activeResult(s)
+  const { lambda, pol } = s.design
+  const { wear } = s.scenario
+  const out: Sentence[] = []
+  if (pol > 60)
+    out.push(say(`Polarization is ${pol}°: the field is far from the antenna axis, so the field enhancement is only ${r.enhancement.toFixed(1)}×.`, 'service'))
+  const offset = Math.abs(r.resonance - lambda)
+  out.push(offset > 50
+    ? say(`The resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm away from the laser wavelength (${lambda} nm): the antenna is detuned and the field enhancement is ${r.enhancement.toFixed(1)}×.`)
+    : say(`The antenna is tuned: its resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm from the laser wavelength, with a field enhancement of ${r.enhancement.toFixed(1)}×.`))
+  if (r.effectiveGap < 10)
+    out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is narrow, which concentrates the field strongly.`))
+  else if (r.effectiveGap > 30)
+    out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is wide, which concentrates the field much less.`))
+  if (wear > 0)
+    out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
+  return out
+}
+
+let popover: HTMLElement | undefined
+let owner: HTMLElement | undefined
+let closing = 0
+
+function close() {
+  clearTimeout(closing)
+  if (!popover || !owner) return
+  popover.hidePopover()
+  owner.setAttribute('aria-expanded', 'false')
+  owner.removeAttribute('aria-describedby')
+  owner = undefined
+}
+const closeSoon = () => { clearTimeout(closing); closing = window.setTimeout(close, 150) }
+
+function open(button: HTMLElement, term: Term) {
+  clearTimeout(closing)
+  if (owner === button) return
+  close()
+  if (!popover) {
+    popover = h('div', { id: 'term-popover', role: 'tooltip', popover: 'manual', className: 'term-popover' })
+    popover.addEventListener('pointerenter', () => clearTimeout(closing))
+    popover.addEventListener('pointerleave', closeSoon)
+    document.body.append(popover)
+    // capture phase: Escape closes the definition before anything else reacts to it
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && owner) { e.preventDefault(); e.stopPropagation(); close() } }, true)
+  }
+  popover.replaceChildren(h('strong', {}, term.term), h('p', {}, term.meaning), h('p', {}, `Why it matters here: ${term.why}`),
+    ...(term.source ? [h('p', { className: 'note' }, `Source: ${term.source.split('/').pop()!.replace(/\.pdf$/, '')}`)] : []))
+  popover.showPopover()
+  owner = button
+  button.setAttribute('aria-expanded', 'true')
+  button.setAttribute('aria-describedby', 'term-popover')
+  // under the word, or above it near the bottom edge: never over what it explains
+  const at = button.getBoundingClientRect(), box = popover.getBoundingClientRect()
+  const left = Math.max(8, Math.min(at.left, document.documentElement.clientWidth - box.width - 8))
+  const below = at.bottom + 6
+  popover.style.left = `${left}px`
+  popover.style.top = `${below + box.height <= window.innerHeight - 8 ? below : Math.max(8, at.top - box.height - 6)}px`
+}
+
+export function termButton(term: Term, text: string): HTMLElement {
+  const button = h('button', { type: 'button', className: 'term', 'data-term': term.id, 'aria-expanded': 'false' }, text)
+  button.addEventListener('pointerenter', () => open(button, term))
+  button.addEventListener('pointerleave', () => { if (document.activeElement !== button) closeSoon() })
+  button.addEventListener('focus', () => open(button, term))
+  button.addEventListener('blur', close)
+  button.addEventListener('click', () => open(button, term)) // tap
+  return button
+}
+
+/** A text with its terms underlined and explained. */
+export const richText = (text: string): (Node | string)[] =>
+  withTerms(text).map((part) => (typeof part === 'string' ? part : termButton(part.term, part.text)))
+
+export function mountExplain(el: HTMLElement, store: Store): void {
+  const list = h('div', { className: 'sentences', 'aria-live': 'polite' })
+  const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
+    h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
+  el.append(h('h2', {}, 'What this means'), list, glossary)
+  let shown = ''
+  const update = () => {
+    const sentences = explain(store.get())
+    const next = sentences.map((x) => `${x.tone}:${x.text}`).join('|')
+    if (next === shown) return
+    shown = next
+    const focused = list.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.term : undefined
+    if (owner && list.contains(owner)) close()
+    list.replaceChildren(...sentences.map((x) => h('p', { 'data-tone': x.tone }, ...richText(x.text))))
+    if (focused) list.querySelector<HTMLElement>(`[data-term="${focused}"]`)?.focus()
+  }
+  store.subscribe(update)
+  update()
+}

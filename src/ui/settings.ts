@@ -5,6 +5,7 @@ import { RANGES, type Design, type Metal, type Scenario } from '../physics/types
 import { activeResult, selectAsset, setMode, type AppState, type StepId, type Store } from '../state'
 import { degradation, type Controls } from '../twin/session'
 import { h, numberField, readLine, setText, type View } from './dom'
+import { richText } from './explain'
 import { STEPS } from './loop'
 
 /** A collapsible block whose open state is remembered. */
@@ -45,7 +46,7 @@ export function mountSettings(el: HTMLElement, store: Store): void {
 type Add = (view: View) => HTMLElement
 type Panel = (store: Store, step: StepId, add: Add) => HTMLElement[]
 
-const note = (text: string) => h('p', { className: 'note' }, text)
+const note = (text: string) => h('p', { className: 'note' }, ...richText(text))
 
 const modeling: Panel = (store, step, add) => {
   const design = (k: Exclude<keyof Design, 'material'>) =>

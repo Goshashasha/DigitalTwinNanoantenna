@@ -134,6 +134,16 @@ summary { padding: 4px 0; font-weight: 700; }
 .log li[data-kind='warning'] { border-left: 3px solid var(--service); padding-left: 6px; }
 .log li[data-kind='safe-pause'] { border-left: 3px solid var(--critical); padding-left: 6px; }
 
+/* explanations and terms */
+.sentences p { margin-bottom: 7px; }
+.sentences p[data-tone='service'] { border-left: 3px solid var(--service); padding-left: 7px; }
+.sentences p[data-tone='critical'] { border-left: 3px solid var(--critical); padding-left: 7px; }
+button.term { background: none; border: 0; border-bottom: 1px dotted currentColor; padding: 0; font: inherit; color: inherit; cursor: help; vertical-align: baseline; }
+button.term:hover { background: var(--raised); }
+.term-popover { position: fixed; inset: auto; margin: 0; width: max-content; max-width: 290px; padding: 8px 10px; background: var(--raised); color: var(--text); border: 1px solid var(--text-2); font-size: 12px; }
+.term-popover p { margin-top: 5px; }
+.glossary ul { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 0; }
+
 /* 3D view */
 .scene { display: flex; flex-direction: column; }
 .scene-bar { display: flex; align-items: center; gap: 10px; padding: 4px 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
