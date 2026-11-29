@@ -31,6 +31,7 @@
 
 * { box-sizing: border-box; border-radius: 0; }
 [hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 'Atkinson Hyperlegible Next', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #app { display: flex; flex-direction: column; height: 100vh; min-height: 640px; }
 h1, h2, h3, p, ol, menu, dl, dd { margin: 0; }
@@ -133,6 +134,17 @@ summary { padding: 4px 0; font-weight: 700; }
 .log small { display: block; color: var(--text-2); }
 .log li[data-kind='warning'] { border-left: 3px solid var(--service); padding-left: 6px; }
 .log li[data-kind='safe-pause'] { border-left: 3px solid var(--critical); padding-left: 6px; }
+
+/* missions: the panel stays in the right column, the concerned control is only outlined */
+.mission ol { list-style: none; padding: 0; margin: 8px 0; }
+.mission li { padding: 4px 0 4px 20px; position: relative; color: var(--text-2); }
+.mission li::before { content: '○'; position: absolute; left: 2px; }
+.mission li[data-state='done']::before { content: '✓'; color: var(--text); }
+.mission li[data-state='current'] { color: var(--text); }
+.mission li[data-state='current']::before { content: '▶'; color: var(--text); }
+.mission-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mission-list > div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tour-target { outline: 3px dashed var(--text); outline-offset: 2px; }
 
 /* introduction: the 3D view takes the whole window, the rest of the page is inert */
 #app[data-intro] .scene { position: fixed; inset: 0; z-index: 20; background: #17191c; }

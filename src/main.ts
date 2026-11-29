@@ -1,5 +1,6 @@
 import { mountCharts } from './charts/mount'
 import { mountIntroduction } from './onboarding/introduction'
+import { mountMissionPanel } from './onboarding/missionPanel'
 import { mountScene } from './scene/antenna'
 import { createStore, onExternalChange } from './state'
 import { loadRecords } from './storage/records'
@@ -29,6 +30,7 @@ const scene = mountScene(slots.scene, store)
 mountBench(slots.bench, store)
 mountLog(slots.log, store)
 mountExplain(slots.explain, store)
+mountMissionPanel(slots.mission, store, slots.actions)
 mountIntroduction(document.getElementById('app')!, store, scene) // last: it takes the focus
 
 window.addEventListener('storage', (e) => {

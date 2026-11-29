@@ -42,6 +42,7 @@ export function mountBench(el: HTMLElement, store: Store): void {
   const update = () => {
     const s = store.get()
     el.hidden = s.mode !== 'experimental'
+    ;(block as HTMLDetailsElement).open = s.moreOpen.includes('bench') // a mission can open it
     const presets = benchPresets(s.session)
     const reasons = new Set(Object.values(presets).map((p) => p.disabled))
     const shared = reasons.size === 1 ? [...reasons][0] : undefined

@@ -3,6 +3,7 @@ import type { SceneControl } from '../scene/antenna'
 import type { Store } from '../state'
 import { h, setText } from '../ui/dom'
 import { richText } from '../ui/explain'
+import { startMission } from './missions'
 
 const PAGES = [
   { title: 'Lab', scale: 'about 1 m', text: 'A laser sends pulses of a few millionths of a billionth of a second.' },
@@ -47,15 +48,11 @@ export function mountIntroduction(el: HTMLElement, store: Store, scene: SceneCon
     if (!card.contains(document.activeElement) || (document.activeElement as HTMLElement).hidden) (closing ? first : next).focus()
   }
 
-  function leave(startMission: boolean) {
-    const s = store.get()
-    store.set({
-      introOpen: false, introSeen: true,
-      ...(startMission && {
-        mission: { id: 'tune' as const, step: 0, finished: false, baseline: { corrections: 0, elapsed: 0 },
-          saved: { design: s.design, scenario: s.scenario, assetId: s.session.record.id } },
-      }),
-    })
+  function leave(withMission: boolean) {
+    store.set({ introOpen: false, introSeen: true })
+    if (!withMission) return
+    startMission(store, 'tune')
+    document.querySelector<HTMLElement>('.mission h2')?.focus() // the keyboard follows to the mission
   }
 
   document.addEventListener('keydown', (e) => {

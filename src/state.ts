@@ -130,10 +130,28 @@ function park(st: Store): AssetRecord {
   return internals.get(st)!.save(st.get().session.record)
 }
 
+/** Leaves the current antenna and opens a session on another record. */
+export function openRecord(st: Store, record: AssetRecord): void {
+  const parked = park(st)
+  st.set({ records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record) })
+}
+
+/** A switch made by hand ends a running mission; its panel still offers the earlier design. */
+function leftByHand(st: Store, what: string): Partial<AppState> {
+  const m = st.get().mission
+  return m && !m.finished ? { mission: { ...m, finished: true }, notice: `Mission left: you changed the ${what}.` } : {}
+}
+
 export function setMode(st: Store, mode: Mode): void {
   if (st.get().mode === mode) return
-  const record = park(st)
-  st.set({ mode, notice: null, playing: false, records: withRecord(st.get().records, record), session: createSession(record) })
+  const parked = park(st)
+  // the training antenna belongs to its mission: another mode shows the antenna used before it
+  const { records, mission } = st.get()
+  const record = parked.id === 'TRAINING' ? records[mission?.saved.assetId ?? 'ANT-001']! : parked
+  st.set({
+    mode, notice: null, playing: false, records: withRecord(records, record), session: createSession(record),
+    ...leftByHand(st, 'mode'),
+  })
 }
 
 export function selectAsset(st: Store, id: string): void {
@@ -141,7 +159,10 @@ export function selectAsset(st: Store, id: string): void {
   if (session.status === 'calibrating' || id === session.record.id || !records[id]) return
   const parked = park(st)
   const record = internals.get(st)!.stored(id) ?? st.get().records[id]!
-  st.set({ notice: null, records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record) })
+  st.set({
+    notice: null, records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record),
+    ...leftByHand(st, 'antenna'),
+  })
 }
 
 export function registerDesign(st: Store): string {
@@ -152,6 +173,7 @@ export function registerDesign(st: Store): string {
   st.set({
     mode: 'experimental', notice: `${id} registered from the Modeling design.`, playing: false,
     records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record),
+    ...leftByHand(st, 'antenna'),
   })
   return id
 }

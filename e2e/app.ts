@@ -45,11 +45,11 @@ export async function recordPrimary(page: Page) {
   return () => page.evaluate(() => (window as unknown as { primaryStates: Seen[] }).primaryStates)
 }
 
-/** Presses Tab until the locator has the focus. */
-export async function tabTo(page: Page, target: Locator, limit = 80) {
+/** Presses Tab (or the given key) until the locator has the focus. */
+export async function tabTo(page: Page, target: Locator, limit = 80, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   for (let i = 0; i < limit; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(key)
   }
   throw new Error(`not reachable by Tab: ${target}`)
 }
