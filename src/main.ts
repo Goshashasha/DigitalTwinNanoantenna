@@ -1,4 +1,5 @@
 import { mountCharts } from './charts/mount'
+import { mountScene } from './scene/antenna'
 import { createStore, onExternalChange } from './state'
 import { loadRecords } from './storage/records'
 import './styles.css'
@@ -22,6 +23,7 @@ mountLoop(slots.loop, store)
 mountSettings(slots.settings, store)
 mountPrimary(slots.primary, store)
 mountCharts(slots.charts, store)
+mountScene(slots.scene, store)
 mountBench(slots.bench, store)
 mountLog(slots.log, store)
 
