@@ -60,6 +60,35 @@ test('typing "" , "-" and "999" in Gap keeps 10 and shows the accepted range', a
   await kept()
 })
 
+test('typing 9-9-9 in Gap and leaving, or pressing Escape, restores the value it had', async ({ page }) => {
+  const gap = numberInput(page, 'gap')
+  const antenna = step(page, 'antenna')
+  const retype = async (text: string) => {
+    await gap.focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await gap.pressSequentially(text)
+  }
+  await retype('999') // "9" is in range and applies while typing, "999" is not
+  await expect(page.getByText('Enter a value between 3 and 60 nm')).toBeVisible()
+  await gap.blur()
+  await expect(gap).toHaveValue('10')
+  await expect(antenna).toContainText('10 nm gap')
+  await expect(gap.locator('xpath=following-sibling::input[@type="range"]')).toHaveValue('10')
+
+  await retype('999')
+  await page.keyboard.press('Escape')
+  await expect(gap).toHaveValue('10')
+  await expect(gap).toBeFocused()
+  await expect(antenna).toContainText('10 nm gap')
+  await expect(page.getByText('Enter a value between 3 and 60 nm')).toBeHidden()
+
+  await retype('25') // a valid entry stays
+  await page.keyboard.press('Escape')
+  await gap.blur()
+  await expect(gap).toHaveValue('25')
+  await expect(antenna).toContainText('25 nm gap')
+})
+
 const settings: [mode: 'Modeling' | 'Experimental', step: string, targets: string[]][] = [
   ['Modeling', 'laser', ['#field-lambda', '#field-duration', '#field-cep', '#field-energy', '#field-pol', '#field-rep']],
   ['Modeling', 'antenna', ['#field-gap', '#field-length', '#field-material', '#field-radius', '#field-wear', '#field-pulses', 'text=Exposure time']],

@@ -19,7 +19,10 @@ export const setText = (el: Element, text: string) => { if (el.textContent !== t
 
 export type View = { el: HTMLElement; update(): void }
 
-/** Label, number box and slider for one ranged value. Keeps the last valid value while the text is invalid. */
+/**
+ * Label, number box and slider for one ranged value. Keeps the last valid value while the text is invalid;
+ * leaving the field, or Escape, with invalid text brings back the value it had when it got the focus.
+ */
 export function numberField(key: keyof typeof RANGES, get: () => number, set: (v: number) => void): View {
   const { label, unit, min, max, step } = RANGES[key]
   const id = `field-${key}`
@@ -30,7 +33,19 @@ export function numberField(key: keyof typeof RANGES, get: () => number, set: (v
   const el = h('div', { className: 'field', 'data-tour': key },
     h('label', { for: id }, label, h('span', { className: 'unit' }, unit)), number, range, error)
   const shown = () => String(Math.round(get() * 1000) / 1000)
-  const invalid = (bad: boolean) => { error.hidden = !bad; number.setAttribute('aria-invalid', String(bad)) }
+  let bad = false
+  const invalid = (now: boolean) => { bad = now; error.hidden = !now; number.setAttribute('aria-invalid', String(now)) }
+
+  let before = get()
+  // digits typed on the way to an invalid entry ("9" of "999") were applied: undo them
+  const leave = () => {
+    if (bad && number.isConnected) set(before)
+    invalid(false)
+    number.value = shown()
+    range.value = String(get())
+  }
+  number.addEventListener('focus', () => { before = get() })
+  number.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bad) { e.preventDefault(); leave() } })
 
   number.addEventListener('input', () => {
     const value = Number(number.value)
@@ -38,7 +53,7 @@ export function numberField(key: keyof typeof RANGES, get: () => number, set: (v
     invalid(!ok)
     if (ok) { set(value); range.value = number.value }
   })
-  number.addEventListener('blur', () => { invalid(false); number.value = shown() })
+  number.addEventListener('blur', leave)
   range.addEventListener('input', () => { invalid(false); set(Number(range.value)); number.value = shown() })
 
   const update = () => {
