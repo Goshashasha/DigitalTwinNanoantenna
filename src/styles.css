@@ -121,7 +121,7 @@ summary { padding: 4px 0; font-weight: 700; }
 .scene, .charts { background: var(--panel); min-width: 0; min-height: 0; position: relative; }
 
 .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.metrics > div { background: var(--raised); padding: 6px 8px; }
+.metrics > div { background: var(--bg); padding: 6px 8px; }
 .metrics dd { font-size: 19px; }
 .metrics dd.badge, .metrics dd.delta { font-size: 11px; }
 .metrics dd.delta { display: block; color: var(--text-2); }

@@ -20,8 +20,8 @@ export function spec(s: AppState): [PlotSpec, PlotSpec] {
     { name: 'Reverse', color: 'var(--text)', dash: true, points: sample((t) => -r.emission(t).reverse) },
   ]
   if (pinned) {
-    waves.push({ name: 'Reference local', color: 'var(--predicted)', faint: true, points: sample(pinned.localWaveform) })
-    emission.push({ name: 'Reference', color: 'var(--text-2)', faint: true, points: sample(signed(pinned)) })
+    waves.push({ name: 'Reference local', color: 'var(--predicted)', dash: true, faint: true, points: sample(pinned.localWaveform) })
+    emission.push({ name: 'Reference', color: 'var(--text-2)', dash: true, faint: true, points: sample(signed(pinned)) })
   }
   const high = Math.max(1.2, 1.15 * peak(waves))
   // emission spans many decades: scale to the data, with a floor so the axis never collapses

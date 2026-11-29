@@ -38,11 +38,17 @@ export function mountBench(el: HTMLElement, store: Store): void {
     h('div', { className: 'presets' }, ...buttons.map((b) => h('div', {}, b.button, b.why))),
     disclosure(store, 'bench-values', 'More settings', ...injections.flatMap((i) => [i.field.el, i.inject])))
   el.append(block)
+  let remembered = store.get().moreOpen.includes('bench')
 
   const update = () => {
     const s = store.get()
     el.hidden = s.mode !== 'experimental'
-    ;(block as HTMLDetailsElement).open = s.moreOpen.includes('bench') // a mission can open it
+    // follow the remembered state only when it changes (a mission opens the bench): setting it on every
+    // update would close a block the user has just opened and that is not recorded yet
+    if (s.moreOpen.includes('bench') !== remembered) {
+      remembered = !remembered
+      ;(block as HTMLDetailsElement).open = remembered
+    }
     const presets = benchPresets(s.session)
     const reasons = new Set(Object.values(presets).map((p) => p.disabled))
     const shared = reasons.size === 1 ? [...reasons][0] : undefined

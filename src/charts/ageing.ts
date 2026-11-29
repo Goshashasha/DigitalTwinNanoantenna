@@ -11,7 +11,7 @@ export function spec(s: AppState): PlotSpec {
   // the curve is the same for every design: the reference is where the pinned scenario sits on it
   if (s.pinned) {
     const w = s.pinned.scenario.wear, y = wearSensitivity(w)
-    series.push({ name: 'Reference', color: 'var(--text)', faint: true, points: [[0, y], [w, y], [w, 0]] })
+    series.push({ name: 'Reference', color: 'var(--text)', dash: true, faint: true, points: [[0, y], [w, y], [w, 0]] })
   }
   return {
     title: 'Ageing scenario', badge: 'estimated', series,

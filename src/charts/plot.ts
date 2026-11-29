@@ -11,6 +11,10 @@ export interface PlotSpec {
 }
 
 const MARGIN = { left: 52, right: 14, top: 26, bottom: 32 }
+/** Opacity of the pinned reference: lighter than the design, still 3:1 on the panel. */
+export const FAINT = 0.7
+// a reference prediction is dotted, the current one dashed, measurements solid
+const pattern = (s: Series) => (!s.dash ? [] : s.faint ? [2, 3] : [6, 4])
 
 export function niceTicks(min: number, max: number, n: number): number[] {
   if (!(max > min)) max = min + 1
@@ -39,7 +43,7 @@ export const dataX = (spec: PlotSpec, width: number, px: number) =>
   spec.x.min + ((px - MARGIN.left) / Math.max(1, width - MARGIN.left - MARGIN.right)) * (spec.x.max - spec.x.min)
 
 export const format = (v: number) =>
-  v === 0 ? '0' : Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3 ? v.toExponential(1) : String(Number(v.toPrecision(3)))
+  Math.abs(v) < 1e-12 ? '0' : Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3 ? v.toExponential(1) : String(Number(v.toPrecision(3)))
 
 /** Sizes the backing store to the displayed size and returns a context in CSS pixels. */
 export function prepare(c: HTMLCanvasElement) {
@@ -75,8 +79,8 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
   let x = 8 + ctx.measureText(spec.title).width + 16
   ctx.font = `11px ${family}`
   for (const s of spec.series) {
-    ctx.globalAlpha = s.faint ? 0.5 : 1
-    line(x, 11, x + 18, 11, s.color, s.dash ? [5, 3] : [], 2)
+    ctx.globalAlpha = s.faint ? FAINT : 1
+    line(x, 11, x + 18, 11, s.color, pattern(s), 2)
     ctx.globalAlpha = 1
     text(s.name, x + 23, 15, 'var(--text)')
     x += 23 + ctx.measureText(s.name).width + 14
@@ -119,8 +123,8 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
   }
   // dashed (predicted) goes on top so that it stays visible where the curves coincide
   for (const s of [...spec.series].sort((a, b) => Number(!!a.dash) - Number(!!b.dash))) {
-    ctx.globalAlpha = s.faint ? 0.45 : 1
-    ctx.strokeStyle = color(s.color); ctx.lineWidth = 2; ctx.setLineDash(s.dash ? [6, 4] : [])
+    ctx.globalAlpha = s.faint ? FAINT : 1
+    ctx.strokeStyle = color(s.color); ctx.lineWidth = 2; ctx.setLineDash(pattern(s))
     ctx.beginPath()
     s.points.forEach(([t, v], i) => (i ? ctx.lineTo(px(t), py(v)) : ctx.moveTo(px(t), py(v))))
     ctx.stroke(); ctx.setLineDash([])

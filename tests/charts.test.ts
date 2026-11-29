@@ -4,7 +4,7 @@ import { spec as cep } from '../src/charts/cep'
 import { dialText } from '../src/charts/dial'
 import { spec as history, timeline } from '../src/charts/history'
 import { spec as live } from '../src/charts/live'
-import { niceTicks, readout, type PlotSpec } from '../src/charts/plot'
+import { format, niceTicks, readout, type PlotSpec } from '../src/charts/plot'
 import { spec as pulse } from '../src/charts/pulse'
 import { spec as spectrum } from '../src/charts/spectrum'
 import { DEFAULT_DESIGN, RANGES, type Design } from '../src/physics/types'
@@ -133,6 +133,11 @@ test('readout interpolates each series that covers x', () => {
   }
   expect(readout(p, 2.5)).toEqual([{ name: 'a', value: 2.5 }, { name: 'b', value: 2 }])
   expect(readout(p, 8)).toEqual([{ name: 'a', value: 8 }])
+})
+
+test('rounding noise reads as zero, small real values keep their digits', () => {
+  expect(format(Math.cos(Math.PI / 2) * 0.857)).toBe('0')
+  expect(format(0.0000042)).toBe('4.2e-6'); expect(format(0.857404)).toBe('0.857')
 })
 
 test('niceTicks', () => {

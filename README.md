@@ -37,118 +37,134 @@ Calibration, monitoring, diagnostics, and control are internal functions of Expe
 
 ## 2. Getting started
 
-### Requirements
+### Using the application
 
-A modern desktop browser (Chromium, Firefox, Edge or equivalent). No Node.js, Python, external JavaScript library, internet connection or account is required for ordinary operation.
+A current version of Chrome, Edge or Firefox. No installation, server, internet connection or account.
 
 1. Extract the project archive.
-2. Open `index.html` in your browser.
-3. Use the mode selector in the top bar.
+2. Double-click `phz-twin.html`.
+3. On the first visit, follow the introduction or press **Skip**. **Help** opens it again.
 
-If browser restrictions interfere with local storage when opening the file directly, optionally serve the folder locally. With Python installed, run the following command from the project folder:
+The three guided **Missions** (top bar) walk through the tool: *Tune the antenna* (Modeling), *The laser drifts* and *The antenna ages* (Experimental, on a temporary TRAINING antenna that is never saved). A mission step completes when the application reaches the described state. Missions can be restarted, skipped or left, and the design you had before is offered back at the end.
+
+If the browser blocks local storage for a file opened this way, the application says that nothing will be saved and otherwise works.
+
+### Development
+
+Node.js 20.19 or later (22.12 or later on the 22 line).
 
 ```bash
-python -m http.server 8000 --bind 127.0.0.1
+npm install
+npm run dev          # development server
+npm test             # unit tests (Vitest)
+npm run build        # type check, build, write phz-twin.html
+npx playwright install chromium firefox   # once
+npx playwright test  # end-to-end tests against the built file
 ```
 
-Then visit `http://127.0.0.1:8000/`. The server is optional and is not a computational backend.
+End-to-end tests use Chromium, Firefox, the installed Microsoft Edge and, for the frame-rate check, the installed Google Chrome in a visible window. Build before running them.
 
 ### Workspace layout
 
-The interface uses an Adobe-inspired dark desktop layout: rectangular panels, compact controls, a central canvas, a lower chart, an inspector, and an event log. Blue denotes active controls; amber and red communicate warning and critical conditions. Scientific field gradients are used for visualization, not decoration.
+The interface is a dark desktop layout designed at 1440 × 900, with rectangular panels; below 1000 px the columns stack.
 
 | Area | Function |
 |---|---|
-| Top bar | Switch between the two modes |
-| Left panel | Design parameters or experiment controls |
-| Central viewport | Geometry and illustrative field/charge maps |
-| Plot selector | Photocurrent, Waveform, Emission, Spectrum, Degradation |
-| Right inspector | Current model properties or asset/control status |
-| Event log | Calibration, corrections, warnings and session events |
+| Top bar | Mode switch, Missions, Help, File menu |
+| Twin loop | Laser → Antenna → Photocurrent → Twin model → Decision, with the correction link back to the laser. Selecting a step shows its settings |
+| Left panel | Settings of the selected step (essential first, the rest under **More settings**), one primary action, and the Test bench in Experimental |
+| Centre | 3D antenna view above the charts |
+| Right panel | **What this means** (plain sentences and term definitions), key numbers, active mission, event log |
+| Footer | "Synthetic data. No hardware connected." |
+
+Every result carries a provenance badge: **Estimated** (formula) or **Mock measured**. Dotted-underlined terms open a short definition.
 
 ## 3. Modeling Mode
 
 ![Modeling Mode screenshot](docs/modeling-preview.png)
 
-*Figure 1. Screenshot of the existing offline prototype. All displayed quantities are illustrative.*
+*Figure 1. Modeling Mode with the total field and the spectrum. All displayed quantities are illustrative.*
 
 ### 3.1 Configure a virtual design
 
-Change any numerical input or its associated slider. The geometry, field proxy, inspector and active chart are redrawn immediately; there is no separate numerical solver run.
+Select a loop step, then change a number or its slider. Views update immediately; there is no separate solver run. While a typed value is outside the accepted range the last valid value stays in use; leaving the field, or pressing Escape, then restores the value it had before you edited it.
 
-| Input | Default | Allowed range / options |
-|---|---:|---|
-| Nanogap | 10 nm | 3–60 nm |
-| Antenna length | 220 nm | 80–400 nm |
-| Tip radius | 4 nm | 1–25 nm |
-| Metal | Au | Au, Ag, Cu, Al |
-| Wavelength | 1177 nm | 700–1800 nm |
-| Pulse duration | 10 fs | 3–30 fs |
-| Pulse energy | 190 pJ | 10–400 pJ |
-| CEP | 0° | −180° to 180° |
-| Polarization | 0° | 0–90° |
-| Repetition rate | 78 MHz | 1–100 MHz |
-| log10 pulse count | 9 | 0–14 |
-| Wear scenario | 40% | 0–100% |
-| Time slice | 0 fs | −15 to +15 fs |
+| Input | Where | Default | Allowed range / options |
+|---|---|---:|---|
+| Wavelength | Laser | 1177 nm | 700–1800 nm |
+| Pulse duration | Laser | 10 fs | 3–30 fs |
+| CEP | Laser | 0° | −180° to 180° |
+| Pulse energy | Laser, More settings | 190 pJ | 10–400 pJ |
+| Polarization | Laser, More settings | 0° | 0–90° |
+| Repetition rate | Laser, More settings | 78 MHz | 1–100 MHz |
+| Gap | Antenna | 10 nm | 3–60 nm |
+| Length | Antenna | 220 nm | 80–400 nm |
+| Metal | Antenna | Au | Au, Ag, Cu, Al |
+| Tip radius | Antenna, More settings | 4 nm | 1–25 nm |
+| Wear | Antenna, Ageing scenario | 0% | 0–100% |
+| log10 pulse count | Ageing scenario, More settings | 9 | 0–14 |
 
-Metal selection changes only an empirical resonance offset; no measured optical constants or work functions are currently loaded. The default 40% wear is an arbitrary demonstration scenario, not an initial physical condition. Set it to zero for an unworn baseline.
+Metal selection changes only an empirical resonance offset and the displayed colour; no measured optical constants or work functions are loaded. **Reset design** restores the defaults.
 
-### 3.2 Explore the antenna viewport
+The **File** menu exports the design, imports a design file (validated field by field, refused with the reason), and registers the current design as a new antenna for Experimental Mode.
 
-| View | What is rendered |
+### 3.2 Explore the antenna in 3D
+
+| View | What is shown |
 |---|---|
-| Geometry | Top-view schematic of the two opposing metallic tips and waveguide |
-| Reference field | Decorative traveling field bands without antennas |
-| Total field | Reference bands and localized hotspot illustration |
-| Induced field | Localized hotspot without the reference bands |
-| Plasmons | Alternating positive and negative charge markers at the tips |
-| Enhancement | Hotspot based on the enhancement proxy without temporal oscillation |
+| Shape | Two 20 nm thick triangles with rounded tips on the waveguide, to scale, with gap dimension and scale bar |
+| Field: Total, Reference, Induced | A coloured plane at mid-thickness, diverging scale, normalized to the incident peak |
+| Field: Enhancement | The enhancement estimate on a sequential scale (no time dependence) |
+| Charges | The sign of the tip charges, with + and −, from the sign of the local field |
 
-These are canvas drawings, not spatial samples of a numerical electric field. The reference and induced drawings are not a computed complex-field subtraction. The hotspot opacity saturates for large proxy values; its appearance is not a calibrated color scale. Move the time-slice slider to examine different phases of the illustrative interaction.
+Cameras: **Perspective**, **Top** (orthographic, for reading dimensions) and **Gap**. Orbit and zoom with the mouse or touch, or focus the view and use the arrow keys and + / −; double-click resets. The time line runs from −15 to +15 fs and is shared with the cursor of the Pulse chart. The moving dots illustrate the emission rate; they are not trajectories. Without WebGL the view explains that it is unavailable and the rest keeps working.
 
-### 3.3 Explore the charts
+The field is an analytic estimate (a Gaussian hotspot over a travelling wave), not a numerical solution of Maxwell's equations. The light travels in the waveguide at a right angle to the antenna axis, with the field along the axis; this orientation remains to be confirmed with the physics team.
 
-- **Photocurrent:** a cosine CEP-response proxy with a point marking the selected phase.
-- **Waveform:** incident few-cycle waveform and scaled local-field proxy.
-- **Emission:** signed directional sixth-power response to the local waveform.
-- **Spectrum:** a Lorentzian-like enhancement curve with a geometry/material-dependent resonance.
-- **Degradation:** a hypothetical linear sensitivity curve and the selected wear point.
+### 3.3 Charts and comparison
+
+- **Pulse:** incident and local waveform; forward and reverse emission below, on the same time axis.
+- **CEP response:** a cosine CEP-response proxy with the selected phase marked.
+- **Spectrum:** the enhancement proxy against wavelength, with the laser spectrum (Gaussian transform limit) shaded.
+- **Ageing:** hypothetical linear sensitivity against wear, with the selected point.
+- **Design map:** enhancement over gap × wavelength; click, or use the arrows then Enter, to choose a design.
+
+Values can be read by pointing at a chart or focusing it and using the arrow keys. **Compare** pins the current design: charts show it as a faint dotted line and the key numbers show the difference.
 
 The signed reverse emission curve denotes direction, not a negative emission probability.
 
 ![Resonance curves](docs/resonance.png)
 
-*Figure 2. Curves reproduced from the actual JavaScript proxy equations for Au, 220 nm length, 10 nm initial gap, 4 nm initial radius, 1177 nm excitation, and zero polarization angle. Wear shifts the illustrative resonance and reduces its amplitude. Not measured spectra.*
+*Figure 2. Curves reproduced from the proxy equations for Au, 220 nm length, 10 nm initial gap, 4 nm initial radius, 1177 nm excitation, and zero polarization angle. Wear shifts the illustrative resonance and reduces its amplitude. Not measured spectra.*
 
 ### 3.4 Study hypothetical wear and pulse exposure
 
-Set wear to 0%, record the response, and increase it to 40% or 80%. The schematic tips become rounder, the effective gap grows, and the field enhancement proxy changes. The resonance may move closer to or farther from the laser wavelength; real wear does not necessarily affect every optical property monotonically.
+Pin the unworn design, then set wear to 40% or 80%. The tips become rounder, the effective gap grows, and the field enhancement proxy changes. The resonance may move closer to or farther from the laser wavelength; real wear does not necessarily affect every optical property monotonically.
 
 ![Wear response](docs/wear-enhancement.png)
 
 *Figure 3. Enhancement proxy versus independently selected wear, with other inputs fixed to the default design.*
 
-The pulse count is entered logarithmically: 9 means one billion pulses. Exposure duration is calculated as pulse count divided by repetition rate. **Increasing pulse count does not automatically increase wear.** A calibrated exposure-to-damage relationship is deliberately absent. The intended future model would link cumulative exposure, material response and geometric changes; this prototype allows the user to select hypothetical outcomes independently.
-
-Use **Save design JSON** to export design parameters, wear scenario and pulse count. **Reset design** restores the defaults. JSON import is not implemented.
+The pulse count is entered logarithmically: 9 means one billion pulses. Exposure duration is pulse count divided by repetition rate. **Increasing pulse count does not automatically increase wear.** A calibrated exposure-to-damage relationship is deliberately absent.
 
 ## 4. Experimental Mode
 
 ![Experimental Mode screenshot](docs/experimental-preview.png)
 
-*Figure 4. Screenshot of the mock connected workspace. The antenna viewport and response chart are simultaneously visible.*
+*Figure 4. Mock connected workspace during a running experiment: registered geometry, predicted and mock measured current, phase dial and event log.*
 
 ### 4.1 Set up and start an experiment
 
-1. Choose ANT-001 or ANT-002 from the asset selector.
-2. Click **Connect / calibrate** to load the stored state and perform mock calibration.
-3. Set target CEP and CEO, tolerances, service threshold, critical threshold and calibration interval.
-4. Click **Start**. The mock experiment advances once per second while the browser is active.
-5. Use the disturbance controls to simulate phase error, frequency error or sensitivity loss.
-6. Click **Stop** to stop updates and save the asset state. Export the asset JSON if needed.
+1. Choose an antenna (Antenna step). ANT-001 and ANT-002 always exist.
+2. Press **Connect antenna**. The record is loaded and calibrated, which takes about one second.
+3. Set the targets (Laser step), tolerances and thresholds (Decision step) and calibration interval (Twin model step).
+4. Press **Start experiment**. The mock experiment advances once per second while the page is active.
+5. Use the **Test bench** to simulate drift or wear: presets computed from the current tolerances, thresholds and health, or exact values under its **More settings**.
+6. Press **Stop experiment**. Export the record from the File menu if needed.
 
-The two intended hardware data sources are the laser system (pulse parameters and reference information) and the nanoantenna pair (photocurrent through an acquisition circuit). Neither source is actually connected in this release. Experimental optical design settings come from a saved asset design or the current design when no saved asset exists; there is no independent live laser-parameter input stream.
+One button, at the bottom of the left panel, follows the state: Connect antenna, Calibrating…, Start experiment, Stop experiment, Service antenna.
+
+The two intended hardware data sources are the laser system (pulse parameters and reference information) and the nanoantenna pair (photocurrent through an acquisition circuit). Neither is connected. Optical design settings come from the antenna record; the 3D view shows the registered geometry, labelled **Model, not measured**.
 
 ### 4.2 Target settings
 
@@ -162,31 +178,29 @@ The two intended hardware data sources are the laser system (pulse parameters an
 | Critical threshold | 30% | Functional loss triggering Safe Pause |
 | Calibration interval | 20 s | Simulated periodic calibration |
 
-These defaults are demonstration settings, not physical safety limits or experimentally established acceptance criteria. The controls enforce service threshold below critical threshold.
+These defaults are demonstration settings, not physical safety limits or acceptance criteria. The service threshold is kept below the critical threshold. Targets, tolerances and thresholds belong to the antenna record.
 
 ### 4.3 Compare the model and mock measurements
 
-The predicted response uses target phase/frequency and the last calibrated sensitivity. The mock measured response uses the injected phase/frequency and effective sensitivity, with a small deterministic perturbation. Both curves are normalized, not calibrated current in amperes.
+The **Live** chart shows the predicted current (dashed), built from the target phase and frequency and the last calibrated sensitivity, and the mock measured current (solid), built from the injected phase, frequency and sensitivity with a small deterministic perturbation. The difference is shaded and a dial shows the phase deviation against the tolerance. Both curves are normalized, not currents in amperes. **History** shows the sensitivity at each calibration and service, with the thresholds and a timeline of events.
 
 ![Response comparison](docs/comparison.png)
 
-*Figure 5. Reproduction of the implemented signal equations for an example with 100 Hz target CEO, 108 Hz mock CEO, 20° phase offset and 20% sensitivity loss, before correction or recalibration.*
+*Figure 5. The signal equations for an example with 100 Hz target CEO, 108 Hz mock CEO, 20° phase offset and 20% sensitivity loss, before correction or recalibration.*
 
-The **CEP disturbance** and **CEO disturbance** sliders directly set mock actual values relative to the targets. They do not estimate phase from measured current. When an error exceeds its tolerance and calibration is valid, the next running tick sets both actual values to their targets and logs the correction. This is an idealized state transition, not a physical feedback controller with actuator dynamics.
-
-The disturbance sliders may retain their last positions after correction: they represent injection inputs, while the metrics display current simulated state. To inject the same error again, change the slider away and back.
+The test bench sets the mock actual values relative to the targets. It does not estimate phase from measured current. When an error exceeds its tolerance, the next running second sets both actual values to their targets and logs the value before, the target, the command and the value after. This is an idealized state transition, not a physical feedback controller with actuator dynamics.
 
 ### 4.4 Calibration and functional degradation
 
-Calibration occurs on connection, on manual request, after the selected time interval, or when sensitivity differs from the reference by more than five percentage points. The latter is the implemented trigger, not a general residual-based diagnostic. Calibration temporarily stops the running flag, incorporates pending sensitivity loss, updates the reference response and records a history entry. It assumes an available mock phase reference; it does not identify material or geometry changes from current.
+Calibration occurs on connection, on **Calibrate now**, after the selected interval, or when sensitivity differs from the reference by more than five percentage points. No correction is sent on the second in which a calibration happens. It assumes an available mock phase reference; it does not identify material or geometry changes from current.
 
-Functional sensitivity is expressed relative to a nominal 100% baseline. A sensitivity of 85% corresponds to 15% functional degradation. In the real system, this interpretation would require measurements at matched illumination conditions and uncertainty estimates. The current code simply uses a synthetic health variable.
+Functional sensitivity is expressed relative to a nominal 100% baseline: 85% corresponds to 15% degradation. An injected loss applies and is saved immediately. In a real system this would require measurements at matched illumination conditions and uncertainty estimates.
 
 ### 4.5 Safe Pause and service
 
-When degradation reaches the critical threshold, the next health check stops the experiment, invalidates calibration and logs a simulated emission stop. The mock measured photocurrent trace is removed in Safe Pause. No hardware stop command is sent. There is also no continuing background measurement acquisition in this version, although the planned Safe Pause architecture preserves the session and can retain available diagnostic data.
+When a health check finds degradation at the critical threshold, the experiment stops, correction is disabled, and a simulated laser stop is logged as requested and then confirmed by the mock. The measured curve stops and says why. Safe Pause belongs to the antenna: it survives reconnecting, changing mode or antenna, reloading the page, and a save made from another tab. Raising the threshold does not leave it.
 
-Click **Service / replace** to simulate restoring the device to 100% sensitivity. This records a service event and recalibrates the asset. Click **Start** again to resume. A physical replacement should ultimately receive a new asset identifier; the current demonstration reuses the selected identifier.
+Only **Service antenna** leaves Safe Pause: it restores 100% sensitivity, records a service entry and recalibrates. The experiment then has to be started again by hand. A physical replacement should ultimately receive a new asset identifier; the demonstration reuses the selected one.
 
 ## 5. Physical background
 
@@ -269,7 +283,7 @@ Our distinction is therefore:
 
 ## 6. How the prototype computes its outputs
 
-The following equations document the actual code, rather than proposed physics models. Numerical coefficients are arbitrary demonstration constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
+The following equations document the actual code (`src/physics/proxy.ts`, `src/adapters/mock.ts`), rather than proposed physics models. Numerical coefficients are arbitrary demonstration constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
 
 ### Geometry and resonance proxies
 
@@ -304,101 +318,129 @@ reverse(t) = -max(-local(t), 0)^6
 modelCEP(phi) = a*cos(phi)
 ```
 
-All phase arguments in these expressions are in radians. The Gaussian amplitude envelope corresponds to the intensity FWHM input. The CEP-response proxy is an independent cosine, not the integral of the emission proxy. There is no electron trajectory or charge-collection solver. The Modeling Mode sensitivity chart uses `100*(1-0.65*s)`, another independent illustrative relationship.
+All phase arguments in these expressions are in radians. The Gaussian amplitude envelope corresponds to the intensity FWHM input. The CEP-response proxy is an independent cosine, not the integral of the emission proxy. There is no electron trajectory or charge-collection solver. The Modeling Mode sensitivity chart uses `100*(1-0.65*s)`, another independent illustrative relationship. The default wear is 0. The code returns forward and reverse emission as non-negative values; the chart draws reverse below the axis.
+
+### Field map
+
+On a 161 × 121 grid over 640 × 480 nm centred on the gap, normalized to the incident peak, with `g` and `r` the effective gap and tip radius:
+
+```text
+G = exp(-(x/sx)^2 - (y/sy)^2),   sx = g/2 + r,   sy = g/2 + 2r
+reference   = amp * wave(t - y/299.792458, CEP)
+induced     = (enh - 1) * amp * wave(t, CEP) * G
+total       = reference + induced
+enhancement = 1 + (enh - 1) * G
+```
 
 ### Experimental signals and state
 
 ```text
-predicted(t_ms) = a*referenceSensitivity/100
-                  * cos(2*pi*targetCEO*t_ms/1000 + targetCEP)
-mockMeasured(t_ms) = a*effectiveSensitivity/100
+predicted(t_ms)    = a*referenceSensitivity/100
+                     * cos(2*pi*targetCEO*t_ms/1000 + targetCEP)
+mockMeasured(t_ms) = a*sensitivity/100
                      * cos(2*pi*actualCEO*t_ms/1000 + actualCEP)
                      + 0.015*sin(17*t_ms)
-effectiveSensitivity = clamp(health - pendingLoss, 0, 100)
-degradation = 100 - effectiveSensitivity
+degradation        = 100 - sensitivity
+residual           = 100 * RMS(mockMeasured - predicted) / RMS(predicted),  t_ms in 0..40
 ```
 
-Phase errors are wrapped to [−180°, 180°). On a running tick the code checks critical health first, then calibration conditions, then control tolerances. An eligible correction directly assigns the actual CEO and CEP to their targets. Pulse exposure is incremented by the repetition rate in Hz each running tick; elapsed time counts ticks, not precise hardware time. A paused or stopped session does not accumulate exposure.
+`a` is computed from the registered design with zero wear. Phase errors are wrapped to [−180°, 180°). On a running tick the code checks critical health first, then calibration conditions (requested, interval reached, or sensitivity more than five points from the reference), then control tolerances; a tick that calibrates does not correct. An eligible correction assigns the actual CEO and CEP to their targets. A running tick adds the repetition rate in Hz to the recorded pulses; elapsed time counts ticks, not precise hardware time. A paused or stopped session does not accumulate exposure.
 
 ## 7. Architecture and data management
 
 ![Four-layer architecture](docs/architecture.png)
 
-*Figure 8. Conceptual four-layer design and mock physical data/control interfaces. These are logical layers within the single-file prototype, not separate deployed services.*
+*Figure 8. Conceptual four-layer design and mock physical data/control interfaces. These are logical layers inside one local application, not separate deployed services.*
 
 | Layer | Current implementation | Future implementation |
 |---|---|---|
-| Presentation | HTML/CSS workspace and Canvas charts | Scientific 3D/field viewer, real data plots |
-| Application | JavaScript physics proxies and state transitions | FDTD, emission and transport models, phase estimation, constrained control |
-| Integration | In-memory simulated values and update functions | Instrument drivers, data acquisition, synchronization and authenticated control |
-| Data | Browser localStorage and JSON export | Versioned database, measurement files, numerical field arrays |
+| Presentation | HTML/CSS workspace, Three.js view, Canvas charts | Quantitative field views, real data plots |
+| Application | TypeScript physics proxies and state machine | FDTD, emission and transport models, phase estimation, constrained control |
+| Integration | Mock adapter producing predicted and measured current | Instrument drivers, data acquisition, synchronization and authenticated control |
+| Data | Validated browser localStorage and JSON files | Versioned database, measurement files, numerical field arrays |
 
-Experimental Mode is intended to contain a slow physics loop and a fast measurement/control loop. The current code approximates this by caching a heuristic model snapshot (`slow`) during loading and calibration, and executing `tick()` every second. This is not multithreaded computation or real-time hardware control. The viewport uses the cached geometry/enhancement proxy but some waveform parameters and its phase come from current UI state; it is not an immutable numerical field snapshot.
+The twin runs two loops: the reference response is recomputed when the design or antenna changes and at calibration; a one-second tick applies health checks, calibration and mock correction. This is not real-time hardware control.
 
 ### Source code map
 
-| Function | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `renderControls()` | Build mode-specific inputs and attach handlers |
-| `physics()` | Compute geometry, resonance and enhancement proxies |
-| `wave()` | Gaussian few-cycle waveform |
-| `fieldDraw()` | Canvas geometry, field and charge illustrations |
-| `chart()` | Plot the selected response |
-| `load()`, `save()`, `persist()` | Asset state and browser storage |
-| `calibrate()` | Update mock sensitivity reference and record history |
-| `checkHealth()` | Maintenance warnings and Safe Pause |
-| `tick()` | Periodic exposure, calibration and mock correction |
-| `switchMode()` | Change workspace; stop/save an active experiment |
-| `download()` | Export a JSON file |
+| `src/main.ts` | Wiring: store, one-second tick, views |
+| `src/state.ts` | Application state, saving, mode and antenna changes |
+| `src/physics/` | Pure formulas: geometry, resonance, enhancement, waveforms, field map (`proxy.ts`) |
+| `src/twin/` | Experimental state machine (`session.ts`) and test bench presets (`bench.ts`) |
+| `src/adapters/mock.ts` | Predicted and mock measured current, residual |
+| `src/storage/records.ts` | Records and preferences, validation, design files |
+| `src/scene/` | 3D antenna, colour scales, electrons, introduction stops |
+| `src/charts/` | Drawing helper, one file per chart, tabs and comparison |
+| `src/ui/` | Page frame, twin loop, settings, primary action, test bench, File menu, explanations, log |
+| `src/onboarding/` | Introduction, missions and their panel, glossary |
+| `tests/`, `e2e/` | Unit tests and browser tests |
+
+`physics/` and `twin/` import nothing from the interface and receive the clock as a parameter.
 
 ### Digital asset passport
 
-Each asset ID maps to a record in the browser key `phz-assets-v1`. Fields include `health`, `refHealth`, `refPhase`, `totalPulses`, `history`, `events`, and `design`. The history stores timestamped mock calibration/service entries and sensitivity values. The event list is capped at 100 entries. Save operations occur on calibration, correction, service, stop, asset switch, export and page unload; not every running tick is persisted. The design record contains the original gap, length, radius, material and optical parameters.
+Antenna records are stored under the browser key `phz-assets-v2`, one per ID. A record holds `id`, `design`, `sensitivity`, `refSensitivity`, `safePause`, `warned`, `totalPulses`, `corrections`, `controls` (targets, tolerances, thresholds, calibration interval), the calibration and service `history`, and the last 100 `events`. Entries carry a timestamp and the provenance `mock`.
 
-Known persistence limitations: the code saves event arrays but does not restore the visible event log on asset load; the correction counter is a runtime variable, not a per-asset persisted field; tolerance settings are not included in the passport. Browser localStorage is origin-specific and may be cleared or disabled. Exports are recommended for preserving important demonstrations. No raw measurement archives, real FDTD arrays, database server or complete experiment-versioning subsystem exist yet.
+A record is saved on every state change, new event and change of settings, and at least every ten running seconds. Leaving Experimental Mode or switching antenna stops the experiment and saves. A stored Safe Pause is never overwritten except by a service. The TRAINING antenna of the missions is never stored. Records that cannot be read are ignored and the application still starts; a damaged log entry is dropped without losing its record.
+
+The current Modeling design, the open **More settings** blocks and whether the introduction was seen are stored separately under `phz-prefs-v1`. The key of the first prototype, `phz-assets-v1`, is neither read nor removed.
+
+Browser storage is origin-specific and may be cleared or disabled. Export records to keep demonstrations. No raw measurement archive, field array, database server or experiment versioning exists yet.
 
 ### Repository layout
 
 ```text
 phz-twin/
-  index.html           # Entire runnable application
+  phz-twin.html        # The built application, opened by double-click
+  index.html           # Entry used by the build
+  src/  tests/  e2e/   # Sources and tests
+  tools/               # Regenerates the reference values of the first prototype
   README.md            # This user and physics guide
   SPEC.md              # Implementation specification and future requirements
-  docs/                # Screenshots and generated explanatory figures
+  docs/                # Screenshots and explanatory figures
 ```
 
 ## 8. Demonstration and testing
 
-Use these scenarios to demonstrate observable behavior. They are reproducible manual checks, not a claim of physical validation or a new automated browser test run.
+Use these scenarios to demonstrate observable behaviour. They show how the software behaves; they are not a physical validation.
 
 | Scenario | Procedure | Expected result |
 |---|---|---|
-| Geometry sensitivity | Set wear to zero; change gap from 10 to 20 nm | Wider schematic gap; enhancement and resonance values change |
-| Polarization | Compare 0° and 90° | Enhancement term approaches its baseline at 90° |
-| Optical phase | Select Waveform, change CEP from 0° to 180° | Carrier sign reverses within the same envelope |
-| Wear | Compare 0% and 80% | Gap and tip radius increase; field and spectrum proxies change |
-| Exposure independence | Increase log10 pulse count from 9 to 12 | Exposure duration changes; wear stays fixed |
-| Automatic control | Connect, start, inject +8 Hz CEO drift with 1 Hz tolerance | Error resets on the next eligible tick; correction logged |
-| Maintenance | With default limits, inject 20% loss | Service status; calibration records reduced sensitivity |
-| Critical health | Inject 35% loss on a healthy asset while running | Safe Pause and blocked start until service |
-| Recovery | Click Service / replace, then Start | Mock health restored, calibration renewed |
-| Persistence | Stop, export JSON and reload from the same origin | Saved health/design/history available if storage permitted |
+| Geometry sensitivity | Antenna step: change Gap from 10 to 20 nm | Wider gap in 3D; enhancement and resonance change |
+| Polarization | Laser step, More settings: compare 0° and 90° | Enhancement approaches its baseline of 1 |
+| Optical phase | Pulse chart: change CEP from 0° to 180° | Carrier sign reverses within the same envelope |
+| Wear | Compare 0% and 80% | Gap and tip radius increase; field and spectrum change |
+| Exposure independence | Raise log10 pulse count from 9 to 12 | Exposure time changes; nothing else does |
+| Tolerance | Connect, start, **Small phase drift** | No correction |
+| Automatic control | **Frequency drift** while running | Correction on the next second, logged with before, target, command and after |
+| Maintenance | **Slight wear** | Service warning; calibration records the reduced sensitivity |
+| Critical health | **Severe wear** | Safe Pause; the button reads **Service antenna** |
+| Pause persistence | Reload, or change antenna and come back | Still in Safe Pause |
+| Recovery | **Service antenna**, then **Start experiment** | Sensitivity restored and recalibrated; restart is manual |
+| Wrong import | File, Import design, with an invalid file | Refused with the faulty field; design unchanged |
+| Persistence | Stop, export the record, reload | Record recovered if storage is permitted |
+
+Automated checks cover the formulas against recorded values of the first prototype, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
 
 For the future physical implementation, validation should include mesh/time-step convergence, measured optical constants, comparison to independent optical and electrical experiments, noise and phase-ambiguity characterization, reference-based calibration, controller stability, lost-connection handling, hardware interlocks and safe shutdown confirmation.
 
 ## 9. Limitations and development roadmap
 
-The prototype demonstrates a two-mode workflow, not an experimentally validated digital twin. In particular:
+The application demonstrates a two-mode workflow, not an experimentally validated digital twin. In particular:
 
-- There is no real optical propagation solver, Maxwell solver, 3D mesh, plasmon eigenmode calculation, quantitative tunneling model or transport simulation.
+- There is no optical propagation solver, Maxwell solver, plasmon eigenmode calculation, quantitative tunnelling model or transport simulation. The 3D field is an analytic estimate drawn on a plane.
 - Material selection is a resonance-offset proxy, not a model of material degradation or temperature-dependent dispersion.
 - No pulse-count-to-damage law, thermal model or remaining-useful-life estimate is implemented.
 - Phase and health are independently injected variables; the real inverse problem is unresolved. A single current observable can confound phase, sensitivity and excitation changes.
-- Automatic correction is idealized and assumes perfect actuation. Actual control must use verified reference signals, valid calibration, bounded control authority and hardware safety interlocks. The prototype is not suitable for connection to a real laser.
-- Safe Pause stops the mock tick; it does not confirm that physical emission ceased. A real system needs independent safety mechanisms and fail-safe behavior even if the application or connection fails.
-- The interface uses 2D Canvas drawings and normalized charts, not quantitative 3D field maps or measured currents in pA.
+- Automatic correction is idealized and assumes perfect actuation. Actual control must use verified reference signals, valid calibration, bounded control authority and hardware safety interlocks. The application is not suitable for connection to a real laser.
+- Safe Pause stops the mock tick; it does not confirm that physical emission ceased. A real system needs independent safety mechanisms and fail-safe behaviour even if the application or connection fails.
+- Fields and currents are normalized, not in V/nm or pA.
+- The mock measurement adds a fixed perturbation, so a design with a very weak response shows a large residual even without any drift.
+- The 3D frame rate has been measured on a discrete graphics card, not on integrated graphics.
 
-Suggested development order: replace the proxy with a validated electromagnetic solver; introduce emission/transport and a calibrated CEP response; design an instrument adapter and synchronized phase estimator; validate functional health estimation independently; implement a bounded hardware control loop and interlocks; move persistence to a versioned storage backend. Keep the two user modes and the established rectangular scientific workspace.
+Suggested development order: replace the proxy emission with a Fowler–Nordheim calculation, then the proxy field with a validated electromagnetic solver; design an instrument adapter and synchronized phase estimator; validate functional health estimation independently; implement a bounded hardware control loop and interlocks; move persistence to a versioned storage backend. Keep the two user modes and the established rectangular scientific workspace.
 
 ## 10. Scientific references
 
