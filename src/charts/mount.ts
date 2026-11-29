@@ -3,6 +3,7 @@ import type { AppState, ExpChart, ModelChart, Store } from '../state'
 import { h, setText, type View } from '../ui/dom'
 import { spec as ageing } from './ageing'
 import { spec as cep } from './cep'
+import { mapView } from './designMap'
 import { dialText, drawDial } from './dial'
 import { MARKS, spec as history, timeline } from './history'
 import { spec as live } from './live'
@@ -27,6 +28,7 @@ const TABS: Record<'modeling' | 'experimental', Tab[]> = {
     { id: 'cep', label: 'CEP response', build: single(cep) },
     { id: 'spectrum', label: 'Spectrum', build: single(spectrum) },
     { id: 'ageing', label: 'Ageing', build: single(ageing) },
+    { id: 'map', label: 'Design map', build: mapView },
   ],
   experimental: [
     { id: 'live', label: 'Live', build: (store, say) => stack('row', [plotView(store, () => live(store.get()), say), dialView(store)]) },

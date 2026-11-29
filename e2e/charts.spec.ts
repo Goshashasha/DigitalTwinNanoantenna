@@ -44,6 +44,24 @@ test('experimental tabs draw: live with its dial, history with its timeline', as
   await expect(page.locator('.timeline-detail')).toContainText('Calibration')
 })
 
+test('design map: draws, arrows then Enter and a click choose gap and wavelength', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Design map' }).click()
+  const canvas = page.locator(plots)
+  await expect.poll(() => colours(canvas)).toBeGreaterThan(30)
+  await canvas.focus()
+  await expect(page.locator('.readout')).toContainText('Gap 10 nm, wavelength 1180 nm: enhancement')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.readout')).toContainText('Gap 11 nm, wavelength 1200 nm')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#field-gap')).toHaveValue('11')
+  await expect(page.locator('[data-tour="step-laser"]')).toContainText('1200 nm')
+  const box = (await canvas.boundingBox())!
+  await page.mouse.click(box.x + 53, box.y + box.height - 33) // lowest gap, shortest wavelength
+  await expect(page.locator('#field-gap')).toHaveValue('3')
+  await expect(page.locator('[data-tour="step-laser"]')).toContainText('700 nm')
+})
+
 test('tabs follow the arrow keys', async ({ page }) => {
   await page.getByRole('tab', { name: 'Pulse' }).focus()
   await page.keyboard.press('ArrowRight')
