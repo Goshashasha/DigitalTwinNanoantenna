@@ -1,6 +1,6 @@
 // Page frame: header, notices, the three columns, key numbers, footer.
 import type { Provenance } from '../physics/types'
-import { activeResult, setMode, type AppState, type Mode, type Store } from '../state'
+import { activeResult, pinnedResult, setMode, type AppState, type Mode, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h, PROVENANCE, setText } from './dom'
 
@@ -9,14 +9,27 @@ export interface Slots {
   scene: HTMLElement; charts: HTMLElement; explain: HTMLElement; numbers: HTMLElement; mission: HTMLElement; log: HTMLElement
 }
 
-export function keyNumbers(s: AppState): { label: string; value: string; badge: Provenance }[] {
+export interface KeyNumber { label: string; value: string; badge: Provenance; delta?: string }
+
+const signed = (difference: number, digits: number, unit: string) => {
+  const rounded = Number(difference.toFixed(digits))
+  return `${rounded < 0 ? '-' : '+'}${Math.abs(rounded).toFixed(digits)}${unit}`
+}
+
+export function keyNumbers(s: AppState): KeyNumber[] {
   if (s.mode === 'modeling') {
     const r = activeResult(s)
+    const ref = pinnedResult(s)
+    const delta = (difference: () => number, digits: number, unit: string) => (ref ? signed(difference(), digits, unit) : undefined)
     return [
-      { label: 'Field enhancement', value: `${r.enhancement.toFixed(2)}×`, badge: r.provenance.enhancement },
-      { label: 'Effective gap', value: `${r.effectiveGap.toFixed(1)} nm`, badge: 'estimated' },
-      { label: 'Resonance', value: `${r.resonance.toFixed(0)} nm`, badge: r.provenance.spectrum },
-      { label: 'Pulse exposure', value: `10^${s.scenario.pulses.toFixed(1)}`, badge: 'estimated' },
+      { label: 'Field enhancement', value: `${r.enhancement.toFixed(2)}×`, badge: r.provenance.enhancement,
+        delta: delta(() => r.enhancement - ref!.enhancement, 2, '×') },
+      { label: 'Effective gap', value: `${r.effectiveGap.toFixed(1)} nm`, badge: 'estimated',
+        delta: delta(() => r.effectiveGap - ref!.effectiveGap, 1, ' nm') },
+      { label: 'Resonance', value: `${r.resonance.toFixed(0)} nm`, badge: r.provenance.spectrum,
+        delta: delta(() => r.resonance - ref!.resonance, 0, ' nm') },
+      { label: 'Pulse exposure', value: `10^${s.scenario.pulses.toFixed(1)}`, badge: 'estimated',
+        delta: delta(() => s.scenario.pulses - s.pinned!.scenario.pulses, 1, ' decades') },
     ]
   }
   const { session } = s
@@ -79,6 +92,7 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
     notice.hidden = !s.notice
     numbers.replaceChildren(...keyNumbers(s).map((n) => h('div', {},
       h('dt', {}, n.label), h('dd', {}, n.value),
+      ...(n.delta ? [h('dd', { className: 'delta' }, `vs reference ${n.delta}`)] : []),
       h('dd', { className: 'badge', 'data-provenance': n.badge }, PROVENANCE[n.badge]))))
   }
   store.subscribe(update)

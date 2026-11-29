@@ -8,6 +8,9 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: true,
   reporter: 'list',
+  retries: 0,
+  workers: 2,
+  use: { trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport } },
     { name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge', viewport } },

@@ -28,6 +28,23 @@ export const step = (page: Page, id: string) => page.locator(`[data-tour="step-$
 export const primary = (page: Page) => page.locator('[data-tour="primary"]')
 export const numberInput = (page: Page, key: string) => page.locator(`#field-${key}`)
 
+/**
+ * Records every text and disabled state the primary button takes from now on. States that last about a second
+ * ("Calibrating…") are over before an outside poll can be sure to see them: install this before the click.
+ */
+export async function recordPrimary(page: Page) {
+  type Seen = { text: string; disabled: boolean }
+  await primary(page).evaluate((el) => {
+    const button = el as HTMLButtonElement
+    const seen: Seen[] = []
+    ;(window as unknown as { primaryStates: Seen[] }).primaryStates = seen
+    new MutationObserver(() => seen.push({
+      text: button.textContent ?? '', disabled: button.disabled || button.getAttribute('aria-disabled') === 'true',
+    })).observe(button, { attributes: true, childList: true, characterData: true, subtree: true })
+  })
+  return () => page.evaluate(() => (window as unknown as { primaryStates: Seen[] }).primaryStates)
+}
+
 /** Presses Tab until the locator has the focus. */
 export async function tabTo(page: Page, target: Locator, limit = 80) {
   for (let i = 0; i < limit; i++) {

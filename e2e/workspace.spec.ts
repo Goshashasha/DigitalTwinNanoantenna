@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
-import { expect, mode, numberInput, primary, step, tabTo, test } from './app'
+import { expect, mode, numberInput, primary, recordPrimary, step, tabTo, test } from './app'
 
 async function startExperiment(page: Page) {
   await mode(page, 'Experimental')
   await expect(primary(page)).toHaveText('Connect antenna')
+  const labels = await recordPrimary(page)
   await primary(page).click()
-  await expect(primary(page)).toHaveText('Calibrating…')
-  await expect(primary(page)).toBeDisabled()
   await expect(primary(page)).toHaveText('Start experiment', { timeout: 3000 })
+  expect(await labels()).toContainEqual({ text: 'Calibrating…', disabled: true })
   await primary(page).click()
   await expect(primary(page)).toHaveText('Stop experiment')
 }
