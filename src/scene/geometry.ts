@@ -1,5 +1,4 @@
 // Antenna shape in nm: axis along x, gap centred on the origin.
-export const THICKNESS = 20 // nm, Yang 2020
 export const HALF_ANGLE = Math.atan(0.58)
 
 /** One triangle: base corner, rounded tip (a circle tangent to both sides, reaching gap/2), base corner. */

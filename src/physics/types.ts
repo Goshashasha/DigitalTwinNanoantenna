@@ -1,9 +1,12 @@
+import type { EmissionSummary } from './emission'
+
 export type Metal = 'Au' | 'Ag' | 'Cu' | 'Al'
 
 export interface Design {
   gap: number // nm
   length: number // nm
   radius: number // nm
+  thickness: number // nm, metal film
   lambda: number // nm
   duration: number // fs, intensity FWHM
   energy: number // pJ
@@ -21,7 +24,7 @@ export interface Scenario {
 export interface Range { min: number; max: number; step: number; label: string; unit: string }
 
 type RangeKey =
-  | 'gap' | 'length' | 'radius' | 'lambda' | 'duration' | 'energy' | 'cep' | 'pol' | 'rep' | 'wear' | 'pulses'
+  | 'gap' | 'length' | 'radius' | 'thickness' | 'lambda' | 'duration' | 'energy' | 'cep' | 'pol' | 'rep' | 'wear' | 'pulses'
   | 'time' | 'targetCep' | 'targetCeo' | 'tolCep' | 'tolCeo' | 'warn' | 'critical' | 'interval' | 'driftCep' | 'driftCeo' | 'loss'
 
 const range = (label: string, unit: string, min: number, max: number, step = 1): Range => ({ label, unit, min, max, step })
@@ -30,6 +33,7 @@ export const RANGES: Record<RangeKey, Range> = {
   gap: range('Gap', 'nm', 3, 60),
   length: range('Length', 'nm', 80, 400),
   radius: range('Tip radius', 'nm', 1, 25),
+  thickness: range('Metal thickness', 'nm', 5, 100),
   lambda: range('Wavelength', 'nm', 700, 1800),
   duration: range('Duration', 'fs', 3, 30, 0.5),
   energy: range('Pulse energy', 'pJ', 10, 400),
@@ -51,7 +55,7 @@ export const RANGES: Record<RangeKey, Range> = {
   loss: range('Added sensitivity loss', '%', 0, 100),
 }
 
-export const DEFAULT_DESIGN: Design = { gap: 10, length: 220, radius: 4, lambda: 1177, duration: 10, energy: 190, cep: 0, pol: 0, rep: 78, material: 'Au' }
+export const DEFAULT_DESIGN: Design = { gap: 10, length: 220, radius: 4, thickness: 20, lambda: 1177, duration: 10, energy: 190, cep: 0, pol: 0, rep: 78, material: 'Au' }
 export const DEFAULT_SCENARIO: Scenario = { wear: 0, pulses: 9 }
 
 export type Provenance = 'estimated' | 'simulated' | 'mock-measured'
@@ -72,14 +76,14 @@ export interface PhysicsResult {
   effectiveRadius: number // nm
   resonance: number // nm
   enhancement: number // amplitude ratio
-  response: number
-  incidentWaveform(tFs: number): number
-  localWaveform(tFs: number): number
-  emission(tFs: number): { forward: number; reverse: number } // both >= 0
-  cepResponse(phiDeg: number): number
+  incidentWaveform(tFs: number): number // V/nm
+  localWaveform(tFs: number): number // V/nm
+  emission(tFs: number): { forward: number; reverse: number } // µA, both >= 0
+  cepResponse(phiDeg: number): number // pA, net current at that CEP
+  emissionSummary: EmissionSummary
   spectrum(lambdaNm: number): number
   field: FieldMap
-  units: { field: 'normalized' | 'V/nm'; current: 'normalized' | 'pA' }
+  units: { field: 'normalized' | 'V/nm'; current: 'normalized' | 'pA'; emission: 'normalized' | 'µA' }
   provenance: Record<'field' | 'enhancement' | 'spectrum' | 'current', Provenance>
   notes: string[] // validity warnings shown to the user
 }

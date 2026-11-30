@@ -3,6 +3,7 @@ import { residualPct } from '../adapters/mock'
 import { activeResult, type AppState, type StepId, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
+import { formatCurrent } from './format'
 import { richText } from './explain'
 
 type LinkState = 'idle' | 'active' | 'broken' | 'blocked'
@@ -47,7 +48,7 @@ function modelingTexts(s: AppState): Texts {
   return {
     laser: [`${design.lambda} nm, ${design.duration} fs`, 'Design'],
     antenna: [`${design.gap} nm gap, ${design.material}`, 'Design'],
-    current: [`Response ${activeResult(s).response.toFixed(3)}`, 'Estimated'],
+    current: [formatCurrent(activeResult(s).emissionSummary.cepAmplitude), 'Estimated'],
     twin: ['Inactive', 'Needs an antenna'],
     decision: ['Inactive', 'Needs an antenna'],
   }
@@ -77,7 +78,9 @@ function experimentalTexts(s: AppState): Texts {
       : status === 'safe-pause' ? ['Stopped', 'Mock']
       : [`CEP ${session.actualCep.toFixed(1)}°, CEO ${session.actualCeo.toFixed(1)} Hz`, 'Mock'],
     antenna: [`${record.id}, ${Math.round(record.sensitivity)}%`, worn >= critical ? 'Critical' : worn >= warn ? 'Service' : 'Healthy'],
-    current: live ? [`Amplitude ${((activeResult(s).response * record.sensitivity) / 100).toFixed(3)}`, 'Mock measured'] : ['No signal', 'Mock'],
+    current: live
+      ? [`Amplitude ${formatCurrent((activeResult(s).emissionSummary.cepAmplitude * record.sensitivity) / 100)}`, 'Mock measured']
+      : ['No signal', 'Mock'],
     twin: residual !== null ? [`Residual ${residual.toFixed(1)}%`, 'Calibrated']
       : status === 'calibrating' ? ['Calibrating', 'In progress']
       : status === 'safe-pause' ? ['Not calibrated', 'Service required']

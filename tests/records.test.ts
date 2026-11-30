@@ -97,7 +97,8 @@ test('preferences round trip, bad parts fall back to defaults', () => {
 
 const refused: [unknown, string][] = [
   [[], 'design'], [null, 'design'], ['x', 'design'], [{ design: { gap: 'NaN' } }, 'design.gap'], [{ design: { ...D, gap: 2 } }, 'design.gap'],
-  [{ design: { ...D, material: 'Fe' } }, 'design.material'], [createRecord('ANT-001', D), 'This file is an antenna record'],
+  [{ design: { ...D, material: 'Fe' } }, 'design.material'],
+  [{ design: { ...D, thickness: 2 } }, 'design.thickness'], [{ design: { ...D, thickness: null } }, 'design.thickness'], [createRecord('ANT-001', D), 'This file is an antenna record'],
 ]
 test.each(refused)('parseDesign refuses %o with the faulty field in the reason', (input, expected) => {
   const result = parseDesign(input)
@@ -117,6 +118,16 @@ test('parseDesign reads an exported design file back', () => {
   const file = designFile(design, scenario)
   expect(file).toEqual({ design, scenario: { wear: 40, pulses: 10 ** 9.3 }, prototype: true })
   expect(parseDesign(JSON.parse(JSON.stringify(file)))).toEqual({ ok: true, value: { design, scenario } })
+})
+
+test('stage A record and design file without thickness load with 20', () => {
+  const { thickness: _t, ...old } = { ...D, gap: 14 }
+  const record = { ...usedRecord(), design: old }
+  const st = memoryStorage({ [KEY]: JSON.stringify({ 'ANT-001': record }), 'phz-prefs-v1': JSON.stringify({ design: old }) })
+  expect(loadRecords(st).records['ANT-001']!.design).toEqual({ ...old, thickness: 20 })
+  expect(loadRecords(st).records['ANT-001']!.corrections).toBe(1)
+  expect(loadPrefs(st).design).toEqual({ ...old, thickness: 20 })
+  expect(parseDesign({ design: old, scenario: { wear: 0, pulses: 1e9 } })).toMatchObject({ ok: true, value: { design: { gap: 14, thickness: 20 } } })
 })
 
 test('nextAssetId', () => {

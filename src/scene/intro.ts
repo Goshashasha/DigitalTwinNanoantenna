@@ -4,7 +4,8 @@ import {
   AdditiveBlending, AmbientLight, BoxGeometry, BufferGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Float32BufferAttribute,
   Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Points, PointsMaterial, Scene, Shape, SphereGeometry, Vector2,
 } from 'three'
-import { THICKNESS, triangleOutline } from './geometry'
+import { DEFAULT_DESIGN } from '../physics/types'
+import { triangleOutline } from './geometry'
 
 const TRAVEL_MS = 1200
 const GOLD = '#d4a65a'
@@ -28,7 +29,7 @@ function sphere(group: Group, radius: number, at: XYZ, material: MeshBasicMateri
 function bowtie(group: Group, scale: number, z: number) {
   for (const side of [1, -1] as const) {
     const outline = triangleOutline(10, 220, 4, side).map(([x, y]) => new Vector2(x * scale, y * scale))
-    const mesh = new Mesh(new ExtrudeGeometry(new Shape(outline), { depth: THICKNESS * scale, bevelEnabled: false }), solid(GOLD))
+    const mesh = new Mesh(new ExtrudeGeometry(new Shape(outline), { depth: DEFAULT_DESIGN.thickness * scale, bevelEnabled: false }), solid(GOLD))
     mesh.position.z = z
     group.add(mesh)
   }

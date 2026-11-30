@@ -78,6 +78,13 @@ test('sceneSummary in Experimental says "Model, not measured" and gives gap, len
   expect(text).toContain('Model, not measured'); expect(text).toContain('14.0 nm'); expect(text).toContain('260 nm'); expect(text).toContain('Cu')
 })
 
+test('sceneSummary gives the thickness of the design', () => {
+  const store = createStore(memoryStorage(), () => 'now')
+  expect(sceneSummary(store.get())).toContain('20 nm thick')
+  store.set({ design: { ...store.get().design, thickness: 45 } })
+  expect(sceneSummary(store.get())).toContain('45 nm thick')
+})
+
 test('the square-root scale keeps the sign and lifts weak fields', () => {
   expect(compress(1)).toBe(1); expect(compress(-0.25)).toBe(-0.5); expect(compress(0)).toBe(0); expect(compress(9)).toBe(1)
   expect(compress(1 / 21.4)).toBeGreaterThan(0.2); expect(Math.abs(compress(Number.NaN))).toBe(0)

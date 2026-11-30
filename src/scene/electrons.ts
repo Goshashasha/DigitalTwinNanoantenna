@@ -27,10 +27,10 @@ export function createElectrons() {
   return {
     object,
     /** Forward emission (field along +x) pulls electrons out of the right tip: they travel toward -x. */
-    update(count: number, direction: 1 | -1 | 0, gap: number, radius: number, timeFs: number) {
+    update(count: number, direction: 1 | -1 | 0, gap: number, radius: number, thickness: number, timeFs: number) {
       for (let i = 0; i < count; i++) {
         const progress = fraction(i * 0.618 + timeFs * 0.8)
-        positions.setXYZ(i, direction * gap * (0.5 - progress), (fraction(i * 0.382) - 0.5) * 1.6 * radius, (fraction(i * 0.755) - 0.5) * 16)
+        positions.setXYZ(i, direction * gap * (0.5 - progress), (fraction(i * 0.382) - 0.5) * 1.6 * radius, (fraction(i * 0.755) - 0.5) * 0.8 * thickness)
       }
       positions.needsUpdate = true
       geometry.setDrawRange(0, count)

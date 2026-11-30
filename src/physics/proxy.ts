@@ -1,4 +1,6 @@
-// Heuristic formulas of the first prototype, ported unchanged. Coefficients are demonstration constants.
+// Geometry, resonance, enhancement and field map: heuristic formulas of the first prototype, with demonstration
+// coefficients. The field is scaled to V/nm and its currents come from emission.ts.
+import { currentDensity, incidentPeak, netCurrent, summarize, WORK_FUNCTION, type EmissionInput, type EmissionSummary } from './emission'
 import type { Design, FieldMap, Metal, PhysicsResult, Scenario } from './types'
 
 const METAL_OFFSET: Record<Metal, number> = { Au: 0, Ag: -110, Cu: 55, Al: -210 } // nm
@@ -19,28 +21,46 @@ export function computeProxy(d: Design, s: Scenario): PhysicsResult {
   const resonance = 780 + 1.7 * d.length + 1.8 * gap + METAL_OFFSET[d.material] + 70 * w
   const detuning = (lambda: number) => 1 + ((lambda - resonance) / 170) ** 2
   const enhancement = 1 + ((24 * Math.sqrt(10 / gap) * Math.exp(-radius / 25) * Math.abs(Math.cos(rad(d.pol)))) / detuning(d.lambda)) * (1 - 0.5 * w)
-  const amp = Math.sqrt(((d.energy / 190) * 10) / d.duration)
-  const response = (amp * enhancement) / 25
-  const local = (t: number) => response * wave(d, t)
+  const incident = incidentPeak(d)
+  const local = (t: number, phiDeg = d.cep) => incident * enhancement * wave(d, t, phiDeg)
+  const phi = WORK_FUNCTION[d.material]
+  const area = Math.PI * radius * d.thickness * 1e-18 // m², emitting tip surface
+  const pulse: EmissionInput = {
+    waveform: (t, phiRad) => local(t, (phiRad * 180) / Math.PI),
+    tMin: -1.5 * d.duration, tMax: 1.5 * d.duration, dt: d.lambda / LIGHT / 20, workFunction: phi, area, repMHz: d.rep,
+  }
+  // computed on first use: sliders and the design map create many results that never need them
+  let summary: EmissionSummary | undefined
+  let map: FieldMap | undefined
+  const summarized = () => (summary ??= summarize(pulse))
   return {
     effectiveGap: gap,
     effectiveRadius: radius,
     resonance,
     enhancement,
-    response,
-    incidentWaveform: (t) => wave(d, t),
-    localWaveform: local,
-    emission: (t) => ({ forward: Math.max(local(t), 0) ** 6, reverse: Math.max(-local(t), 0) ** 6 }),
-    cepResponse: (phi) => response * Math.cos(rad(phi)),
+    incidentWaveform: (t) => incident * wave(d, t),
+    localWaveform: (t) => local(t),
+    emission: (t) => {
+      const F = local(t)
+      return { forward: currentDensity(F, phi) * area * 1e6, reverse: currentDensity(-F, phi) * area * 1e6 }
+    },
+    cepResponse: (phiDeg) => netCurrent(pulse, rad(phiDeg)),
+    get emissionSummary() { return summarized() },
     spectrum: (lambda) => 1 + ((enhancement - 1) * detuning(d.lambda)) / detuning(lambda),
-    field: fieldMap(d, gap, radius, enhancement, amp),
-    units: { field: 'normalized', current: 'normalized' },
+    get field() { return (map ??= fieldMap(d, gap, radius, enhancement, incident)) },
+    units: { field: 'V/nm', current: 'pA', emission: 'µA' },
     provenance: { field: 'estimated', enhancement: 'estimated', spectrum: 'estimated', current: 'estimated' },
-    notes: [],
+    get notes() {
+      return [
+        'Waveguide coupling and mode area are assumed equal to Yang 2020.',
+        'No image charge, no space charge, every emitted electron is collected.',
+        ...(summarized().beyondRange ? ['Beyond the range where this simple law is reliable'] : []),
+      ]
+    },
   }
 }
 
-/** Gaussian hotspot over a reference wave travelling along +y, normalized to the incident peak. */
+/** Gaussian hotspot over a reference wave travelling along +y, in V/nm: amp is the incident peak. */
 function fieldMap(d: Design, gap: number, radius: number, enhancement: number, amp: number): FieldMap {
   const nx = 161, ny = 121, width = 640, height = 480
   const sx = gap / 2 + radius, sy = gap / 2 + 2 * radius

@@ -10,7 +10,7 @@ import { activeResult, type AppState, type Store } from '../state'
 import { h, PROVENANCE, setText } from '../ui/dom'
 import { compress, diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
-import { THICKNESS, triangleOutline } from './geometry'
+import { triangleOutline } from './geometry'
 import { createIntro } from './intro'
 
 export const METALS: Record<Metal, string> = { Au: '#d4a65a', Ag: '#c9cdd2', Cu: '#c47f52', Al: '#a9afb5' }
@@ -27,13 +27,13 @@ const CAMERAS: [CameraId, string][] = [['perspective', 'Perspective'], ['top', '
 const geometryOf = (s: AppState) => {
   const design = s.mode === 'experimental' ? s.session.record.design : s.design
   const r = activeResult(s)
-  return { gap: r.effectiveGap, radius: r.effectiveRadius, length: design.length, material: design.material }
+  return { gap: r.effectiveGap, radius: r.effectiveRadius, length: design.length, thickness: design.thickness, material: design.material }
 }
 const timeless = (s: AppState) => s.view.kind === 'field' && s.view.layer === 'enhancement'
 
 /** Text equivalent of the 3D view. */
 export function sceneSummary(s: AppState): string {
-  const { gap, radius, length, material } = geometryOf(s)
+  const { gap, radius, length, thickness, material } = geometryOf(s)
   const r = activeResult(s)
   const t = `${s.timeFs.toFixed(1)} fs`
   const local = r.localWaveform(s.timeFs)
@@ -42,7 +42,7 @@ export function sceneSummary(s: AppState): string {
     : s.view.kind === 'charges' ? `Charges at ${t}: left tip ${local >= 0 ? 'positive' : 'negative'}, right tip ${local >= 0 ? 'negative' : 'positive'}.`
     : `${LAYERS.find(([id]) => id === s.view.layer)![1]} field${s.view.layer === 'enhancement' ? '' : ` at ${t}`}, ${PROVENANCE[r.provenance.field].toLowerCase()}, peak enhancement ${r.enhancement.toFixed(1)}×.`
   const subject = s.mode === 'experimental' ? 'Model, not measured. Registered geometry' : 'Virtual design'
-  return `${subject}: two ${material} triangles, ${gap.toFixed(1)} nm gap, ${length} nm long, ${radius.toFixed(1)} nm tip radius, ${THICKNESS} nm thick, on a waveguide. ${shown}`
+  return `${subject}: two ${material} triangles, ${gap.toFixed(1)} nm gap, ${length} nm long, ${radius.toFixed(1)} nm tip radius, ${thickness} nm thick, on a waveguide. ${shown}`
 }
 
 export interface SceneControl { focusStop(i: 0 | 1 | 2 | 3, animate: boolean): void; leaveIntro(): void }
@@ -123,8 +123,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   scene.add(new AmbientLight('#ffffff', 1.3), sun)
 
   const waveguide = new Mesh(new BoxGeometry(520, 900, 60), new MeshStandardMaterial({ color: '#35546b', roughness: 0.7 }))
-  waveguide.position.z = -THICKNESS / 2 - 30
-  const propagation = new ArrowHelper(new Vector3(0, 1, 0), new Vector3(0, 0, -THICKNESS / 2 + 1), 55, '#cfe8f8', 18, 11)
+  const propagation = new ArrowHelper(new Vector3(0, 1, 0), new Vector3(), 55, '#cfe8f8', 18, 11)
   scene.add(waveguide, propagation)
 
   const metal = new MeshStandardMaterial({ metalness: 0.45, roughness: 0.4 })
@@ -147,7 +146,6 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   // coloured overlay on the top face of each tip
   const charges = ([-1, 1] as const).map((side) => {
     const tip = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true, toneMapped: false }))
-    tip.position.z = THICKNESS / 2 + 0.3
     scene.add(tip)
     return { side, tip }
   })
@@ -241,9 +239,9 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
 
   /** Gap dimension and scale bar, drawn in the scene and labelled on top of it. */
   const dimensionLines = () => {
-    const { gap, radius, half, length } = extent()
+    const { gap, radius, half, length, thickness } = extent()
     const close = store.get().view.camera === 'gap'
-    const z = THICKNESS / 2 + 1
+    const z = thickness / 2 + 1
     const under = 2 * radius + 8
     const bar = close ? 10 : 100
     const barY = close ? -under : -(half + 28)
@@ -259,9 +257,9 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     setText(scaleLabel, `${bar} nm`)
     anchors.set(gapLabel, new Vector3(0, -under - (close ? 6 : 16), z))
     anchors.set(scaleLabel, new Vector3(barX, barY - (close ? 6 : 16), z))
-    propagation.position.set(-130, -(half + 62), -THICKNESS / 2 + 1)
+    propagation.position.set(-130, -(half + 62), -thickness / 2 + 1)
     lightLabel.hidden = close
-    anchors.set(lightLabel, new Vector3(-212, -(half + 34), -THICKNESS / 2))
+    anchors.set(lightLabel, new Vector3(-212, -(half + 34), -thickness / 2))
     const middle = gap / 2 + tipLength(length, radius) / 2
     signs.forEach((node, i) => anchors.set(node, new Vector3((i ? 1 : -1) * middle, close ? radius + 12 : radius + 34, z)))
   }
@@ -269,19 +267,20 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   let built = ''
   let painted: [PhysicsResult, FieldLayer, number] | undefined
   let camera: CameraId | undefined
-  let peak: [PhysicsResult, number] | undefined
+  let peaks: { of: PhysicsResult; field: number; emission: number } | undefined
   let described = ''
   const update = () => {
     const s = store.get()
     const r = activeResult(s)
-    const { gap, radius, length, material } = geometryOf(s)
-    const shape = `${gap}|${length}|${radius}`
+    const { gap, radius, length, thickness, material } = geometryOf(s)
+    const shape = `${gap}|${length}|${radius}|${thickness}`
     metal.color.set(METALS[material])
     if (shape !== built) {
       built = shape
+      waveguide.position.z = -thickness / 2 - 30
       for (const t of triangles) {
         const outline = triangleOutline(gap, length, radius, t.side).map(([x, y]) => new Vector2(x, y))
-        const geometry = new ExtrudeGeometry(new Shape(outline), { depth: THICKNESS, bevelEnabled: false }).translate(0, 0, -THICKNESS / 2)
+        const geometry = new ExtrudeGeometry(new Shape(outline), { depth: thickness, bevelEnabled: false }).translate(0, 0, -thickness / 2)
         t.mesh.geometry.dispose(); t.mesh.geometry = geometry
         t.lines.geometry.dispose(); t.lines.geometry = new EdgesGeometry(geometry, 30)
       }
@@ -289,6 +288,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
         const outline = triangleOutline(gap, tipLength(length, radius), radius, side).map(([x, y]) => new Vector2(x, y))
         tip.geometry.dispose()
         tip.geometry = new ShapeGeometry(new Shape(outline))
+        tip.position.z = thickness / 2 + 0.3
       }
       dimensionLines()
       frustum()
@@ -310,7 +310,16 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
       texture.needsUpdate = true
     }
 
-    const charge = r.localWaveform(s.timeFs) / (r.response || 1) // -1..1; positive field leaves the left tip positive
+    if (peaks?.of !== r) {
+      peaks = { of: r, field: 0, emission: 0 }
+      for (let t = min; t <= max; t += 0.1) {
+        const e = r.emission(t)
+        peaks.field = Math.max(peaks.field, Math.abs(r.localWaveform(t)))
+        peaks.emission = Math.max(peaks.emission, e.forward, e.reverse)
+      }
+    }
+    const local = r.localWaveform(s.timeFs)
+    const charge = peaks.field > 0 ? local / peaks.field : Math.sign(local) // -1..1; positive field leaves the left tip positive
     for (const [i, { side, tip }] of charges.entries()) {
       const q = -side * charge
       tip.visible = s.view.kind === 'charges'
@@ -325,13 +334,8 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     const crossing = s.view.kind === 'charges' || (s.view.kind === 'field' && !timeless(s))
     electrons.object.visible = crossing
     if (crossing) {
-      if (peak?.[0] !== r) {
-        let highest = 0
-        for (let t = min; t <= max; t += 0.1) { const e = r.emission(t); highest = Math.max(highest, e.forward, e.reverse) }
-        peak = [r, highest]
-      }
-      const { count, direction } = electronCount(r.emission(s.timeFs), peak[1])
-      electrons.update(count, direction, gap, radius, s.timeFs)
+      const { count, direction } = electronCount(r.emission(s.timeFs), peaks.emission)
+      electrons.update(count, direction, gap, radius, thickness, s.timeFs)
     }
 
     setText(status, s.mode === 'experimental' ? 'Model, not measured' : '')

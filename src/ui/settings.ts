@@ -6,6 +6,7 @@ import { activeResult, selectAsset, setMode, type AppState, type StepId, type St
 import { degradation, type Controls } from '../twin/session'
 import { h, numberField, PROVENANCE, readLine, setText, type View } from './dom'
 import { richText } from './explain'
+import { formatCurrent } from './format'
 import { STEPS } from './loop'
 
 /** A collapsible block whose open state is remembered. */
@@ -68,16 +69,16 @@ const modeling: Panel = (store, step, add) => {
         disclosure(store, 'modeling-laser', 'More settings', design('energy'), design('pol'), design('rep'))]
     case 'antenna':
       return [design('gap'), design('length'), add(metalSelect(store)),
-        disclosure(store, 'modeling-antenna', 'More settings', design('radius')),
+        disclosure(store, 'modeling-antenna', 'More settings', design('radius'), design('thickness')),
         h('h3', {}, 'Ageing scenario'), scenario('wear'),
         note('Wear is a hypothetical input. The pulse count never drives it.'),
         disclosure(store, 'modeling-ageing', 'More settings', scenario('pulses'),
           read('Exposure time', (s) => formatSeconds(exposureSeconds(s.design, s.scenario))))]
     case 'current':
-      return [note('The antenna turns the optical waveform into a current that depends on the carrier-envelope phase (CEP). Values are normalized estimates.'),
-        read('Response amplitude', (s) => activeResult(s).response.toFixed(3)),
-        read('Response at the selected CEP', (s) => activeResult(s).cepResponse(s.design.cep).toFixed(3)),
-        read('Local field at the pulse centre', (s) => activeResult(s).localWaveform(0).toFixed(3))]
+      return [note('The antenna turns the optical waveform into a current that depends on the carrier-envelope phase (CEP). Values are estimates from a Fowler-Nordheim law.'),
+        read('Response amplitude', (s) => formatCurrent(activeResult(s).emissionSummary.cepAmplitude)),
+        read('Response at the selected CEP', (s) => formatCurrent(activeResult(s).cepResponse(s.design.cep))),
+        read('Local field at the pulse centre', (s) => `${activeResult(s).localWaveform(0).toFixed(1)} V/nm`)]
     default:
       return [note(step === 'twin'
         ? 'The twin model compares a physical antenna with its prediction. Modeling has no physical antenna, so this step is inactive.'
@@ -110,8 +111,8 @@ const experimental: Panel = (store, step, add) => {
         mock('Recorded pulses', (s) => s.session.record.totalPulses.toExponential(2)),
         disclosure(store, 'experimental-antenna', 'More settings', h('h3', {}, 'Record history'), add(historyList(store)))]
     case 'current': {
-      const amplitude = (sensitivity: number, s: AppState) => ((activeResult(s).response * sensitivity) / 100).toFixed(3)
-      return [note('Normalized synthetic current. No instrument is connected.'),
+      const amplitude = (sensitivity: number, s: AppState) => formatCurrent((activeResult(s).emissionSummary.cepAmplitude * sensitivity) / 100)
+      return [note('Synthetic current. No instrument is connected.'),
         add(result('estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
         mock('Measured amplitude (mock)', (s) => (residualPct(activeResult(s), s.session) === null ? '—' : amplitude(s.session.record.sensitivity, s))),
         mock('Difference, RMS over predicted', (s) => {
