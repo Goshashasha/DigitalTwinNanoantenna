@@ -10,6 +10,9 @@ export type Mode = 'modeling' | 'experimental'
 export type StepId = 'laser' | 'antenna' | 'current' | 'twin' | 'decision'
 export type ModelChart = 'pulse' | 'cep' | 'spectrum' | 'ageing' | 'map'
 export type ExpChart = 'live' | 'history'
+export const PANELS = ['tutorial', 'numbers', 'log', 'help'] as const
+export type PanelId = (typeof PANELS)[number]
+export type TutorialId = 'basics' | 'tune' | 'drift' | 'ageing'
 export interface SimState {
   key: string | null // identifies the runs of the design on screen
   status: SimStatus; progress: number; reason?: string
@@ -21,11 +24,12 @@ export interface AppState {
   selected: Record<Mode, StepId>; timeFs: number; playing: boolean
   view: { kind: 'shape' | 'field' | 'charges'; layer: FieldLayer; camera: 'perspective' | 'top' | 'gap' }
   chart: { modeling: ModelChart; experimental: ExpChart }; session: Session; records: Record<string, AssetRecord>
-  moreOpen: string[]; introSeen: boolean; introOpen: boolean; mission: MissionProgress | null; notice: string | null; storageOk: boolean
+  panel: PanelId | null; tutorialsDone: TutorialId[]
+  moreOpen: string[]; introSeen: boolean; introOpen: boolean; tutorial: TutorialProgress | null; notice: string | null; storageOk: boolean
   sim: SimState; jobs: Jobs | null // null without a runner: everything stays estimated
 }
-export interface MissionProgress {
-  id: 'tune' | 'drift' | 'ageing'; step: number; baseline: { corrections: number; elapsed: number }
+export interface TutorialProgress {
+  id: TutorialId; step: number; baseline: { corrections: number; elapsed: number }
   saved: { design: Design; scenario: Scenario; assetId: string }; finished: boolean
 }
 export interface Store {
@@ -43,7 +47,7 @@ interface Internals {
   storedIds(): string[]
   /** True when storage holds another version of this antenna than the last one seen here. */
   changedElsewhere(r: AssetRecord): boolean
-  /** The design that belongs to the user: during a mission, the one kept aside. */
+  /** The design that belongs to the user: during a tutorial, the one kept aside. */
   ownDesign(): { design: Design; scenario: Scenario }
   simulate(): void
   refine(): void
@@ -64,15 +68,15 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
     view: { kind: 'shape', layer: 'total', camera: 'perspective' },
     chart: { modeling: 'pulse', experimental: 'live' },
     session: createSession(loaded.records['ANT-001']!), records: loaded.records,
-    moreOpen: prefs.moreOpen, introSeen: prefs.introSeen, introOpen: !prefs.introSeen,
-    mission: null, notice: null, storageOk: loaded.ok,
+    panel: prefs.panel, tutorialsDone: prefs.tutorialsDone, moreOpen: prefs.moreOpen, introSeen: prefs.introSeen, introOpen: !prefs.introSeen,
+    tutorial: null, notice: null, storageOk: loaded.ok,
     sim: { key: null, status: 'idle', progress: 0, dx: null, draftEnhancement: null }, jobs,
   }
   state.sim = simState(state)
   const listeners = new Set<(s: AppState, prev: AppState) => void>()
-  let movedOn = false // the design was edited after a mission ended, while its offer was still open
+  let movedOn = false // the design was edited after a tutorial ended, while its offer was still open
   const ownDesign = () => {
-    const { design, scenario } = state.mission && !movedOn ? state.mission.saved : state
+    const { design, scenario } = state.tutorial && !movedOn ? state.tutorial.saved : state
     return { design, scenario }
   }
 
@@ -153,10 +157,10 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
       state = { ...state, ...patch }
       if ((['design', 'scenario', 'mode', 'session'] as const).some((k) => state[k] !== prev[k])) follow(prev)
       if (state.pinned && state.pinned !== prev.pinned) completePinned()
-      if (state.mission !== prev.mission) movedOn = false
-      else if (state.mission?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
-      if ((['design', 'scenario', 'moreOpen', 'introSeen', 'mission'] as const).some((k) => state[k] !== prev[k]))
-        savePrefs(storage, { ...ownDesign(), moreOpen: state.moreOpen, introSeen: state.introSeen })
+      if (state.tutorial !== prev.tutorial) movedOn = false
+      else if (state.tutorial?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
+      if ((['design', 'scenario', 'panel', 'tutorialsDone', 'moreOpen', 'introSeen', 'tutorial'] as const).some((k) => state[k] !== prev[k]))
+        savePrefs(storage, { ...ownDesign(), panel: state.panel, tutorialsDone: state.tutorialsDone, moreOpen: state.moreOpen, introSeen: state.introSeen })
       listeners.forEach((fn) => fn(state, prev))
     },
     dispatch(a) {
@@ -300,18 +304,18 @@ export function openRecord(st: Store, record: AssetRecord): void {
   simulate(st)
 }
 
-/** A switch made by hand ends a running mission; its panel still offers the earlier design. */
+/** A switch made by hand ends a running tutorial; its panel still offers the earlier design. */
 function leftByHand(st: Store, what: string): Partial<AppState> {
-  const m = st.get().mission
-  return m && !m.finished ? { mission: { ...m, finished: true }, notice: `Mission left: you changed the ${what}.` } : {}
+  const m = st.get().tutorial
+  return m && !m.finished ? { tutorial: { ...m, finished: true }, notice: `Tutorial left: you changed the ${what}.` } : {}
 }
 
 export function setMode(st: Store, mode: Mode): void {
   if (st.get().mode === mode) return
   const parked = park(st)
-  // the training antenna belongs to its mission: another mode shows the antenna used before it
-  const { records, mission } = st.get()
-  const record = parked.id === 'TRAINING' ? records[mission?.saved.assetId ?? 'ANT-001']! : parked
+  // the training antenna belongs to its tutorial: another mode shows the antenna used before it
+  const { records, tutorial } = st.get()
+  const record = parked.id === 'TRAINING' ? records[tutorial?.saved.assetId ?? 'ANT-001']! : parked
   st.set({
     mode, notice: null, playing: false, records: withRecord(records, record), session: createSession(record),
     ...leftByHand(st, 'mode'),

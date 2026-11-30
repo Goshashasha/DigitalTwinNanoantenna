@@ -3,7 +3,7 @@ import type { SceneControl } from '../scene/antenna'
 import type { Store } from '../state'
 import { h, setText } from '../ui/dom'
 import { richText } from '../ui/explain'
-import { startMission } from './missions'
+import { startTutorial } from './tutorials'
 
 const PAGES = [
   { title: 'Lab', scale: 'about 1 m', text: 'A laser sends pulses of a few millionths of a billionth of a second.' },
@@ -21,7 +21,7 @@ export function mountIntroduction(el: HTMLElement, store: Store, scene: SceneCon
   const body = h('div', { 'aria-live': 'polite' }, scale, title, text)
   const back = h('button', { type: 'button', onclick: () => go(page - 1) }, 'Back')
   const next = h('button', { type: 'button', className: 'primary', onclick: () => go(page + 1) }, 'Next')
-  const first = h('button', { type: 'button', className: 'primary', onclick: () => leave(true) }, 'Start the first mission')
+  const first = h('button', { type: 'button', className: 'primary', onclick: () => leave(true) }, 'Start the first tutorial')
   const open = h('button', { type: 'button', onclick: () => leave(false) }, 'Open the workspace')
   const skip = h('button', { type: 'button', className: 'skip', onclick: () => leave(false) }, 'Skip')
   const card = h('div', { className: scene ? 'intro' : 'intro alone', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'intro-title', hidden: true },
@@ -48,11 +48,11 @@ export function mountIntroduction(el: HTMLElement, store: Store, scene: SceneCon
     if (!card.contains(document.activeElement) || (document.activeElement as HTMLElement).hidden) (closing ? first : next).focus()
   }
 
-  function leave(withMission: boolean) {
+  function leave(withTutorial: boolean) {
     store.set({ introOpen: false, introSeen: true })
-    if (!withMission) return
-    startMission(store, 'tune')
-    document.querySelector<HTMLElement>('.mission h2')?.focus() // the keyboard follows to the mission
+    if (!withTutorial) return
+    startTutorial(store, 'basics')
+    document.querySelector<HTMLElement>('.coach h2')?.focus() // the keyboard follows to the tutorial
   }
 
   document.addEventListener('keydown', (e) => {

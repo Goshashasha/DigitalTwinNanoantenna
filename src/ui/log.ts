@@ -9,7 +9,7 @@ const line = (e: TwinEvent) => h('li', { 'data-kind': e.kind },
 
 export function mountLog(el: HTMLElement, store: Store): void {
   const list = h('ol', { className: 'log' })
-  el.append(h('h2', {}, 'Event log'), list)
+  el.append(h('p', { className: 'note' }, 'What happened to the active antenna, newest first.'), list)
   let shown: unknown = null
   const update = () => {
     const { mode, session } = store.get()

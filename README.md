@@ -43,9 +43,9 @@ A current version of Chrome, Edge or Firefox. No installation, server, internet 
 
 1. Extract the project archive.
 2. Double-click `phz-twin.html`.
-3. On the first visit, follow the introduction or press **Skip**. **Help** opens it again.
+3. On the first visit, follow the introduction or press **Skip**. It can be watched again from the **Help** panel.
 
-The three guided **Missions** (top bar) walk through the tool: *Tune the antenna* (Modeling), *The laser drifts* and *The antenna ages* (Experimental, on a temporary TRAINING antenna that is never saved). A mission step completes when the application reaches the described state. Missions can be restarted, skipped or left, and the design you had before is offered back at the end.
+The four guided **tutorials** (top bar) walk through the tool: *First steps* and *Tune the antenna* (Modeling), *The laser drifts* and *The antenna ages* (Experimental, on a temporary TRAINING antenna that is never saved). Each step has a drawing, one thing to do, the reason, and often a gauge of how far the goal is; **Show me where** opens and focuses the control, which is outlined. A step completes when the application reaches the described state. The Tutorial panel lists what is done and to do, with a completion bar remembered by the browser. A tutorial can be restarted or left, and the design you had before is offered back at the end.
 
 If the browser blocks local storage for a file opened this way, the application says that nothing will be saved and otherwise works.
 
@@ -70,14 +70,14 @@ The interface is a dark desktop layout designed at 1440 × 900, with rectangular
 
 | Area | Function |
 |---|---|
-| Top bar | Mode switch, Missions, Help, File menu |
+| Top bar | Mode switch, panel buttons (Tutorial, Key numbers, Event log, Help), File menu |
 | Twin loop | Laser → Antenna → Photocurrent → Twin model → Decision, with the correction link back to the laser. Selecting a step shows its settings |
 | Left panel | Settings of the selected step (essential first, the rest under **More settings**), one primary action, and the Test bench in Experimental |
 | Centre | 3D antenna view above the charts |
-| Right panel | **What this means** (plain sentences and term definitions), key numbers, active mission, event log |
-| Footer | "Synthetic data. No hardware connected." |
+| Right panel | The panel chosen in the top bar, or none: the 3D view then takes the room. **Help** holds **What this means** (plain sentences), the 3D introduction, the origin of the values and all the terms. A tutorial in progress stays above it |
+| Footer | "Synthetic data. No hardware connected. The 2D simulation is not validated against measurements." |
 
-Every result carries a provenance badge: **Estimated** (interpolated in a table of simulations), **Simulated, 2D, unvalidated** (field solver) or **Mock measured**. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition.
+Every result carries a provenance badge: **Estimated** (interpolated in a table of simulations), **Simulated (2D)** (field solver, never validated against measurements) or **Mock measured**. The badge names an origin, not a progress, so it stays. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition.
 
 ## 3. Modeling Mode
 
@@ -125,7 +125,7 @@ Cameras: **Perspective**, **Top** (orthographic, for reading dimensions) and **G
 
 - **Estimated**: an analytic field (a Gaussian hotspot over a travelling wave) over 640 × 480 nm, available at once.
 - A thin bar and **Simulating…**: the 2D solver runs in background workers; the estimate stays and every control keeps working. A new value stops the run.
-- **Simulated, 2D, unvalidated**: the solution replaces the estimate in the view, the charts and the key numbers. The plane then has the size of the solver's box around the antenna. The current stays **Estimated**: it is computed from the simulated waveform with the emission law.
+- **Simulated (2D)**: the solution replaces the estimate in the view, the charts and the key numbers. The plane then has the size of the solver's box around the antenna. The current stays **Estimated**: it is computed from the simulated waveform with the emission law.
 - **Refine** computes the same design again on a 2.5 nm mesh, then shows both enhancements and their difference. It indicates how much the mesh matters; it is not a validation.
 - A reason in plain words when there is no simulation: an effective gap under 5 nm, or a run that failed.
 
@@ -137,13 +137,13 @@ The light travels in the waveguide at a right angle to the antenna axis, with th
 
 - **Pulse:** incident and local field in V/nm; below, on the same time axis, forward emission and emission in the reverse direction (drawn downward) in µA.
 - **CEP response:** the net current against the carrier-envelope phase, with the selected phase marked, beside a **Literature check** with the values of Yang et al. [2].
-- **Spectrum:** the enhancement against wavelength from 700 to 1800 nm (simulated, or interpolated in the table of simulations), with the laser spectrum (Gaussian transform limit) shaded. **What this means** says how close the laser is to the best response; the antenna counts as tuned from 95%.
+- **Spectrum:** the enhancement against wavelength from 700 to 1800 nm (simulated, or interpolated in the table of simulations), with the laser spectrum (Gaussian transform limit) shaded. The mark, the key number **Laser tuning** and **What this means** say how close the laser is to the best response; the antenna counts as tuned from 95%.
 - **Ageing:** the CEP-sensitive current against hypothetical wear, with the selected point. Always an estimate, curve and points alike.
 - **Design map:** enhancement or CEP-sensitive current over gap × wavelength; click, or use the arrows then Enter, to choose a design. The current map has half the resolution, is computed in the background and uses a logarithmic colour scale from 1 aA. It is interpolated in the table of simulations (section 6), and extrapolated under a 5 nm gap.
 
 Currents span many decades. They are written with their unit (aA to µA), and "below 1 aA" stands for anything smaller.
 
-Values can be read by pointing at a chart or focusing it and using the arrow keys. **Compare** pins the current design: charts show it as a faint dotted line and the key numbers show the difference. The pinned design is shown simulated when its result is still in memory, estimated otherwise. If only one of the two is simulated, its line is named after its kind ("Reference, estimated") and the key numbers say **not comparable** instead of giving a difference. A pinned design that only has an estimate is simulated once the design on screen is settled.
+Values can be read by pointing at a chart or focusing it and using the arrow keys. **Set as reference** pins the current design: charts show it as a faint dotted line and the key numbers show the difference. The pinned design is shown simulated when its result is still in memory, estimated otherwise. If only one of the two is simulated, its line is named after its kind ("Reference, estimated") and the key numbers say **not comparable** instead of giving a difference. A pinned design that only has an estimate is simulated once the design on screen is settled.
 
 The signed reverse emission curve denotes direction, not a negative emission probability.
 
@@ -477,8 +477,8 @@ The twin runs two loops. Slow: the reference response follows the design or ante
 | `src/storage/records.ts` | Records and preferences, validation, design files |
 | `src/scene/` | 3D antenna, colour scales, electrons, introduction stops |
 | `src/charts/` | Drawing helper, one file per chart, tabs and comparison |
-| `src/ui/` | Page frame, twin loop, settings, primary action, test bench, File menu, explanations, log, number formats |
-| `src/onboarding/` | Introduction, missions and their panel, glossary |
+| `src/ui/` | Page frame, panels, twin loop, settings, primary action, test bench, File menu, explanations, log, number formats |
+| `src/onboarding/` | Introduction, tutorials with their panel and drawings, glossary |
 | `tests/`, `e2e/` | Unit tests and browser tests |
 
 `physics/` and `twin/` import nothing from the interface and receive the clock as a parameter.
@@ -487,7 +487,7 @@ The twin runs two loops. Slow: the reference response follows the design or ante
 
 Antenna records are stored under the browser key `phz-assets-v2`, one per ID. A record holds `id`, `design`, `sensitivity`, `refSensitivity`, `safePause`, `warned`, `totalPulses`, `corrections`, `controls` (targets, tolerances, thresholds, calibration interval), the calibration and service `history`, and the last 100 `events`. Entries carry a timestamp and the provenance `mock`.
 
-A record is saved on every state change, new event and change of settings, and at least every ten running seconds. Leaving Experimental Mode or switching antenna stops the experiment and saves. A stored Safe Pause is never overwritten except by a service. The TRAINING antenna of the missions is never stored. Records that cannot be read are ignored and the application still starts; a damaged log entry is dropped without losing its record. Records and design files saved before the metal thickness existed load with 20 nm, those saved before the surrounding index with 1.27.
+A record is saved on every state change, new event and change of settings, and at least every ten running seconds. Leaving Experimental Mode or switching antenna stops the experiment and saves. A stored Safe Pause is never overwritten except by a service. The TRAINING antenna of the tutorials is never stored. Records that cannot be read are ignored and the application still starts; a damaged log entry is dropped without losing its record. Records and design files saved before the metal thickness existed load with 20 nm, those saved before the surrounding index with 1.27.
 
 The current Modeling design, the open **More settings** blocks and whether the introduction was seen are stored separately under `phz-prefs-v1`. The key of the first prototype, `phz-assets-v1`, is neither read nor removed.
 
@@ -513,14 +513,14 @@ Use these scenarios to demonstrate observable behaviour. They show how the softw
 | Scenario | Procedure | Expected result |
 |---|---|---|
 | Geometry sensitivity | Antenna step: change Gap from 10 to 20 nm | Wider gap in 3D; the estimate changes at once, then the simulated enhancement falls from about 15 to about 9 |
-| Simulation | Release a control, then press **Refine** | Progress bar, **Simulated, 2D, unvalidated**, then both enhancements and their difference |
+| Simulation | Release a control, then press **Refine** | Progress bar, **Simulated (2D)**, then both enhancements and their difference |
 | Mesh limit | Set Gap to 4 nm | The result stays Estimated, with the reason |
 | Tuning | Spectrum chart: set Length to 140 nm | Once simulated, the laser is at 99% of the best response |
-| Polarization | Laser step, More settings: compare 0° and 90° | The enhancement estimate approaches its baseline of 1; the simulated in-plane field goes to 0 |
+| Polarization | Laser step, More settings: compare 0° and 90° | The enhancement goes to 0: no field along the antenna |
 | Optical phase | Pulse chart: change CEP from 0° to 180° | Carrier sign reverses within the same envelope |
 | Wear | Compare 0% and 80% | Gap and tip radius increase; field and spectrum change |
 | Short pulse | Laser step: set Duration to 6 fs, open the CEP response | The phase signal grows from femtoamperes to tens of picoamperes |
-| Wear on the phase signal | Ageing chart, default design | The current rises before it falls |
+| Wear on the phase signal | Ageing chart, default design | The signal does not fall steadily; with a 6 nm gap it first rises |
 | Exposure independence | Raise log10 pulse count from 9 to 12 | Exposure time changes; nothing else does |
 | Tolerance | Connect, start, **Small phase drift** | No correction |
 | Automatic control | **Frequency drift** while running | Correction on the next second, logged with before, target, command and after |
@@ -531,7 +531,7 @@ Use these scenarios to demonstrate observable behaviour. They show how the softw
 | Wrong import | File, Import design, with an invalid file | Refused with the faulty field; design unchanged |
 | Persistence | Stop, export the record, reload | Record recovered if storage is permitted |
 
-Automated checks cover the table of simulations against fresh runs, the field solver against the checks of section 6, the emission against separately computed values, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
+Automated checks cover the table of simulations against fresh runs, the field solver against the checks of section 6, the emission against separately computed values, every state transition, storage validation, the views and the tutorials (`npm test`, `npx playwright test`).
 
 For the future physical implementation, validation should include mesh/time-step convergence, measured optical constants, comparison to independent optical and electrical experiments, noise and phase-ambiguity characterization, reference-based calibration, controller stability, lost-connection handling, hardware interlocks and safe shutdown confirmation.
 

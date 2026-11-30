@@ -1,10 +1,10 @@
-// The interface with real simulated results: the tuning step of mission 1, and what an estimate must not meet.
+// The interface with real simulated results: the tuning step of tutorial 1, and what an estimate must not meet.
 import { afterEach, expect, test, vi } from 'vitest'
 import { spec as ageing } from '../src/charts/ageing'
 import { spec as cep } from '../src/charts/cep'
 import { spec as pulse } from '../src/charts/pulse'
 import { spec as spectrum } from '../src/charts/spectrum'
-import { advance, startMission } from '../src/onboarding/missions'
+import { advance, startTutorial } from '../src/onboarding/tutorials'
 import { computeProxy } from '../src/physics/proxy'
 import type { Design } from '../src/physics/types'
 import { sceneSummary, simPanel } from '../src/scene/antenna'
@@ -16,7 +16,7 @@ import { flush, solverRunner } from './runner'
 import { memoryStorage } from './storage'
 
 const slow = { timeout: 60000 }
-const SIMULATED = 'Simulated, 2D, unvalidated'
+const SIMULATED = 'Simulated (2D)'
 const INCOMPARABLE = 'vs reference: not comparable, estimated and simulated'
 afterEach(() => void vi.useRealTimers())
 
@@ -28,20 +28,20 @@ function simulating() {
   const settle = async () => { simulate(store); vi.advanceTimersByTime(400); for (let i = 0; i < 4; i++) await flush() }
   return { store, set, settle }
 }
-const move = (store: Store) => { const next = advance(store.get()); if (next) store.set({ mission: next }); return store.get().mission!.step }
+const move = (store: Store) => { const next = advance(store.get()); if (next) store.set({ tutorial: next }); return store.get().tutorial!.step }
 const share = (store: Store) => { const r = activeResult(store.get()); return r.spectrum(store.get().design.lambda) / r.spectrum(r.resonance) }
 const said = (store: Store) => explain(store.get()).map((e) => e.text).join(' ')
 
 test('tune: not completed at length 300, completed at length 140, gap 20, with a real simulation', slow, async () => {
   const { store, set, settle } = simulating()
-  startMission(store, 'tune')
+  startTutorial(store, 'tune')
   store.set({ view: { ...store.get().view, kind: 'field' } }); expect(move(store)).toBe(1)
-  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } })
+  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } }); expect(move(store)).toBe(2)
   await settle()
   expect(activeResult(store.get()).provenance.spectrum).toBe('simulated')
   console.log(`length 300: laser at ${(100 * share(store)).toFixed(1)} % of the best response`)
   expect(Math.abs(share(store) - 0.66)).toBeLessThan(0.02)
-  expect(move(store)).toBe(1)
+  expect(move(store)).toBe(2)
   expect(said(store)).toContain(`The laser is at ${Math.floor(100 * share(store))} % of this antenna's best response, which is at or beyond 1800 nm.`)
   expect(said(store)).not.toContain('tuned')
   set({ length: 140 }); await settle()
@@ -49,7 +49,7 @@ test('tune: not completed at length 300, completed at length 140, gap 20, with a
   console.log(`length 140: laser at ${(100 * share(store)).toFixed(1)} % of the best response, at ${best} nm`)
   expect(Math.abs(share(store) - 0.999)).toBeLessThan(0.002)
   expect(said(store)).toContain(`The laser is at 99 % of this antenna's best response, which is at ${best} nm. The antenna is tuned.`)
-  expect(move(store)).toBe(2)
+  expect(move(store)).toBe(3)
 })
 
 test('badge and text of a simulated result', slow, async () => {
@@ -58,9 +58,9 @@ test('badge and text of a simulated result', slow, async () => {
   expect(simPanel(store.get())).toMatchObject({ provenance: 'estimated', progress: null, reason: null, refine: 'none', refined: null })
   await settle()
   expect(simPanel(store.get())).toMatchObject({ provenance: 'simulated', progress: null, reason: null, refine: 'ready', refined: null })
-  expect(sceneSummary({ ...store.get(), view: { ...store.get().view, kind: 'field' } })).toContain('simulated, 2D, unvalidated')
+  expect(sceneSummary({ ...store.get(), view: { ...store.get().view, kind: 'field' } })).toContain('simulated (2D)')
   const badges = Object.fromEntries(keyNumbers(store.get()).map((n) => [n.label, n.badge]))
-  expect(badges).toEqual({ 'Field enhancement': 'simulated', 'Peak local field': 'simulated', 'CEP-sensitive current': 'estimated', 'Share of total': 'estimated' })
+  expect(badges).toEqual({ 'Field enhancement': 'simulated', 'Laser tuning': 'simulated', 'Peak local field': 'simulated', 'CEP-sensitive current': 'estimated', 'Share of total': 'estimated' })
   const [wave, emission] = pulse(store.get())
   expect([wave.badge, emission.badge, cep(store.get()).badge, spectrum(store.get()).badge]).toEqual(['simulated', 'estimated', 'estimated', 'simulated'])
 })

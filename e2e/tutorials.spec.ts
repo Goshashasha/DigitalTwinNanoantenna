@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, numberInput, primary, step, tabTo, test } from './app'
+import { expect, numberInput, panel as openPanel, primary, step, tabTo, test } from './app'
 
-const panel = (page: Page) => page.locator('.mission')
+const panel = (page: Page) => page.locator('.coach')
 const action = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true })
 const reduced = (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' })
 
@@ -44,38 +44,43 @@ async function onStep(page: Page, number: number, of: number, target?: string) {
   const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
   expect(overlap, `panel over ${target}`).toBe(false)
 }
-const startMission = async (page: Page, title: string) => {
-  await press(page, page.getByRole('button', { name: 'Missions', exact: true }))
-  await press(page, action(page, `Start: ${title}`))
-}
+// the Tutorial panel is open on a first visit
+const startTutorial = (page: Page, title: string) => press(page, page.getByRole('button', { name: `Start: ${title}`, exact: true }))
 
 test('Tune the antenna, by keyboard, with reduced motion', async ({ page }) => {
   test.slow()
   await reduced(page)
   await numberInput(page, 'gap').fill('33')
-  await startMission(page, 'Tune the antenna')
-  await onStep(page, 1, 7, 'view-field')
+  await startTutorial(page, 'Tune the antenna')
+  await onStep(page, 1, 10, 'view-field')
   await press(page, page.locator('[data-tour="view-field"]'))
-  await onStep(page, 2, 7, 'length')
+  await onStep(page, 2, 10, 'tab-spectrum')
   await chart(page, 'Spectrum')
+  await onStep(page, 3, 10, 'length')
+  await expect(page.locator('.gauge-text')).toContainText(/Laser at 6\d % of the best response. Goal: 95 %. Too long/)
   await type(page, 'length', '140')
   await page.keyboard.press('Enter') // the control is let go: the simulation of this antenna starts
   // only a simulation that has ended completes the step
-  await expect(page.locator('.sim .badge')).toHaveText('Simulated, 2D, unvalidated', { timeout: 60000 })
-  await onStep(page, 3, 7, 'gap')
+  await expect(page.locator('.sim .badge')).toHaveText('Simulated (2D)', { timeout: 60000 })
+  await onStep(page, 4, 10, 'gap')
   await type(page, 'gap', '8')
-  await onStep(page, 4, 7, 'compare')
+  await onStep(page, 5, 10, 'compare')
   await press(page, page.locator('[data-tour="compare"]'))
-  await onStep(page, 5, 7, 'wear')
+  await onStep(page, 6, 10, 'wear')
   await type(page, 'wear', '60')
-  await onStep(page, 6, 7, 'tab-ageing')
+  await onStep(page, 7, 10, 'panel-numbers')
+  await press(page, page.locator('[data-tour="panel-numbers"]'))
+  await expect(page.locator('.metrics')).toBeVisible()
+  await onStep(page, 8, 10, 'tab-ageing')
   await chart(page, 'Ageing')
-  await onStep(page, 7, 7)
-  await press(page, step(page, 'laser'))
-  await onStep(page, 7, 7, 'duration')
+  await onStep(page, 9, 10, 'step-laser') // the control is not on screen: the loop step that shows it
+  await press(page, action(page, 'Show me where'))
+  await onStep(page, 9, 10, 'duration')
+  await expect(page.locator('[data-tour="duration"] input').first()).toBeFocused()
   await type(page, 'duration', '6')
+  await onStep(page, 10, 10, 'tab-cep')
   await chart(page, 'CEP response')
-  await expect(panel(page)).toContainText('Mission complete')
+  await expect(panel(page)).toContainText('Tutorial complete')
   await expect(panel(page)).toContainText('Geometry decides the response')
   await expect(page.locator('.tour-target')).toHaveCount(0)
   await press(page, action(page, 'Restore my design'))
@@ -87,7 +92,7 @@ test('Tune the antenna, by keyboard, with reduced motion', async ({ page }) => {
 test('The laser drifts, by keyboard, with reduced motion', async ({ page }) => {
   test.slow()
   await reduced(page)
-  await startMission(page, 'The laser drifts')
+  await startTutorial(page, 'The laser drifts')
   await expect(page.locator('#field-asset')).toHaveValue('TRAINING')
   await onStep(page, 1, 4, 'primary')
   await press(page, primary(page))
@@ -98,16 +103,21 @@ test('The laser drifts, by keyboard, with reduced motion', async ({ page }) => {
   await onStep(page, 4, 4, 'bench-large-phase')
   await expect(step(page, 'decision')).toContainText('0 corrections')
   await press(page, page.locator('[data-tour="bench-large-phase"]'))
-  await expect(panel(page)).toContainText('Mission complete', { timeout: 8000 })
-  await press(page, action(page, 'Keep this design'))
+  await expect(panel(page)).toContainText('Tutorial complete', { timeout: 8000 })
+  await press(page, action(page, 'Close'))
   await expect(page.locator('#field-asset')).toHaveValue('ANT-001')
+  await expect(page.locator('.tutorial-list [data-id="drift"]')).toContainText('Completed')
+  await expect(page.locator('.overall')).toContainText('1 of 4 tutorials completed')
+  await page.reload()
+  await expect(page.locator('.overall')).toContainText('1 of 4 tutorials completed')
+  await page.getByRole('button', { name: 'Experimental', exact: true }).click()
   await expect(page.locator('#field-asset option')).toHaveText(['ANT-001', 'ANT-002'])
 })
 
 test('The antenna ages, by keyboard, with reduced motion', async ({ page }) => {
   test.slow()
   await reduced(page)
-  await startMission(page, 'The antenna ages')
+  await startTutorial(page, 'The antenna ages')
   await onStep(page, 1, 7, 'primary')
   await press(page, primary(page))
   await onStep(page, 2, 7, 'primary')
@@ -122,40 +132,66 @@ test('The antenna ages, by keyboard, with reduced motion', async ({ page }) => {
   await press(page, primary(page))
   await onStep(page, 7, 7, 'primary')
   await press(page, primary(page))
-  await expect(panel(page)).toContainText('Mission complete')
+  await expect(panel(page)).toContainText('Tutorial complete')
   expect(await page.evaluate(() => localStorage.getItem('phz-assets-v2') ?? '')).not.toContain('TRAINING')
 })
 
-test('a mission can be restarted, skipped and left', async ({ page }) => {
-  await startMission(page, 'Tune the antenna')
+test('a tutorial can be restarted and left', async ({ page }) => {
+  await startTutorial(page, 'Tune the antenna')
   await page.locator('[data-tour="view-field"]').click()
-  await onStep(page, 2, 7)
+  await onStep(page, 2, 10)
   await action(page, 'Restart').click()
-  await onStep(page, 1, 7, 'view-field')
-  await action(page, 'Skip mission').click()
-  await expect(panel(page)).toContainText('Mission: The laser drifts')
-  await action(page, 'Leave mission').click()
-  await expect(panel(page)).toContainText('Mission left')
+  await onStep(page, 1, 10, 'view-field')
+  await action(page, 'Leave').click()
+  await expect(panel(page)).toContainText('Tutorial left')
   await action(page, 'Restore my design').click()
   await expect(panel(page)).toBeHidden()
-  await expect(page.locator('#field-asset')).toHaveValue('ANT-001')
-  await page.getByRole('button', { name: 'Modeling', exact: true }).click() // restoring keeps the current mode
   await expect(numberInput(page, 'gap')).toHaveValue('10')
 })
 
-test('switching mode by hand leaves the mission with a notice', async ({ page }) => {
-  await startMission(page, 'The laser drifts')
+test('switching mode by hand leaves the tutorial with a notice', async ({ page }) => {
+  await startTutorial(page, 'The laser drifts')
   await page.getByRole('button', { name: 'Modeling', exact: true }).click()
-  await expect(page.locator('.notice').filter({ hasText: 'Mission left' })).toBeVisible()
-  await expect(panel(page)).toContainText('Mission left')
-  await expect(action(page, 'Restore my design')).toBeVisible()
+  await expect(page.locator('.notice').filter({ hasText: 'Tutorial left' })).toBeVisible()
+  await expect(panel(page)).toContainText('Tutorial left')
+  await action(page, 'Close').click()
+  await expect(panel(page)).toBeHidden()
 })
 
-test('Start the first mission from the introduction starts Tune the antenna', async ({ page }) => {
-  await page.getByRole('button', { name: 'Help', exact: true }).click()
+test('Start the first tutorial from the introduction starts First steps', async ({ page }) => {
+  await openPanel(page, 'help')
+  await page.getByRole('button', { name: 'Watch the 3D introduction' }).click()
   for (let i = 0; i < 4; i++) await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).click()
-  await page.getByRole('button', { name: 'Start the first mission' }).click()
-  await expect(panel(page)).toContainText('Mission: Tune the antenna')
-  await expect(panel(page).getByRole('heading', { name: 'Mission: Tune the antenna' })).toBeFocused()
-  await expect(numberInput(page, 'gap')).toHaveValue('20')
+  await page.getByRole('button', { name: 'Start the first tutorial' }).click()
+  await expect(panel(page)).toContainText('Tutorial: First steps')
+  await expect(panel(page).getByRole('heading', { name: 'Tutorial: First steps' })).toBeFocused()
+})
+
+test('First steps, by mouse, then the next tutorial', async ({ page }) => {
+  await startTutorial(page, 'First steps')
+  const targets = ['play', 'view-field', 'step-laser', 'tab-spectrum', 'panel-numbers', 'panel-help']
+  for (const [i, target] of targets.entries()) {
+    await onStep(page, i + 1, 6, target)
+    await page.locator(`[data-tour="${target}"]`).click()
+  }
+  await expect(panel(page)).toContainText('Tutorial complete')
+  await expect(page.locator('[data-tour="panel-tutorial"]')).toContainText('1/4')
+  await action(page, 'Next: Tune the antenna').click()
+  await onStep(page, 1, 10, 'view-field')
+})
+
+test('dragging the length slider completes the tuning step, with a gauge that follows', async ({ page }) => {
+  test.slow()
+  await startTutorial(page, 'Tune the antenna')
+  await page.locator('[data-tour="view-field"]').click()
+  await page.getByRole('tab', { name: 'Spectrum' }).click()
+  await onStep(page, 3, 10, 'length')
+  const slider = page.getByLabel('Length (nm) slider')
+  const box = (await slider.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.69, box.y + box.height / 2)
+  await page.mouse.down()
+  for (let part = 0.69; part > 0.2; part -= 0.01) await page.mouse.move(box.x + box.width * part, box.y + box.height / 2)
+  await expect(page.locator('.gauge-text')).toContainText('Release the control')
+  await page.mouse.up()
+  await onStep(page, 4, 10, 'gap')
 })

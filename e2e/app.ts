@@ -34,6 +34,8 @@ export async function holdSimulation(page: Page) {
 export const mode = (page: Page, name: 'Modeling' | 'Experimental') => page.getByRole('button', { name, exact: true }).click()
 export const step = (page: Page, id: string) => page.locator(`[data-tour="step-${id}"]`)
 export const primary = (page: Page) => page.locator('[data-tour="primary"]')
+/** Opens a panel of the right column, or closes it when it is open. */
+export const panel = (page: Page, id: 'tutorial' | 'numbers' | 'log' | 'help') => page.locator(`[data-tour="panel-${id}"]`).click()
 export const numberInput = (page: Page, key: string) => page.locator(`#field-${key}`)
 
 /**

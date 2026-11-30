@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { expect, mode, numberInput, primary, step, test } from './app'
 
-const SIMULATED = 'Simulated, 2D, unvalidated'
+const SIMULATED = 'Simulated (2D)'
 const panel = (page: Page) => page.locator('.sim')
 const badge = (page: Page) => panel(page).locator('.badge')
 const simulated = (page: Page) => expect(badge(page)).toHaveText(SIMULATED, { timeout: 90000 })
@@ -139,7 +139,7 @@ test('spectrum, ageing, key numbers and design map keep estimates and simulation
   await page.getByRole('tab', { name: 'Spectrum' }).click()
   await simulated(page)
   await expect(page.locator('.chart-panel canvas')).toHaveAttribute('aria-label', /Enhancement from/)
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Set as reference' }).click()
   await numberInput(page, 'gap').fill('30')
   // estimated beside simulated: no difference, and the reference says what it is
   await expect(page.locator('.metrics')).toContainText('vs reference: not comparable, estimated and simulated')

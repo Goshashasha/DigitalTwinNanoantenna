@@ -43,7 +43,7 @@ export function mountBench(el: HTMLElement, store: Store): void {
   const update = () => {
     const s = store.get()
     el.hidden = s.mode !== 'experimental'
-    // follow the remembered state only when it changes (a mission opens the bench): setting it on every
+    // follow the remembered state only when it changes (a tutorial opens the bench): setting it on every
     // update would close a block the user has just opened and that is not recorded yet
     if (s.moreOpen.includes('bench') !== remembered) {
       remembered = !remembered

@@ -152,6 +152,7 @@ export function mountCharts(el: HTMLElement, store: Store): void {
   const tabs = h('div', { role: 'tablist', 'aria-label': 'Charts' })
   const compare = h('button', {
     type: 'button', className: 'compare', 'data-tour': 'compare',
+    title: 'Keeps the present design as the reference: charts draw it dotted, Key numbers show the differences with it.',
     onclick: () => {
       const { pinned, design, scenario } = store.get()
       store.set({ pinned: pinned ? null : { design, scenario } })
@@ -173,7 +174,7 @@ export function mountCharts(el: HTMLElement, store: Store): void {
     const list = TABS[s.mode]
     const current = list.find((t) => t.id === s.chart[s.mode]) ?? list[0]!
     compare.hidden = s.mode !== 'modeling'
-    setText(compare, s.pinned ? 'Clear comparison' : 'Compare')
+    setText(compare, s.pinned ? 'Clear reference' : 'Set as reference')
     const next = `${s.mode}:${current.id}`
     if (next !== key) {
       const focused = tabs.contains(document.activeElement)

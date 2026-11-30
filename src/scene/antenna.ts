@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { REFINED } from '../physics/simulated'
 import { RANGES, type FieldLayer, type FieldMap, type Metal, type PhysicsResult, type Provenance } from '../physics/types'
 import { activeResult, refine, type AppState, type Store } from '../state'
-import { h, PROVENANCE, setText } from '../ui/dom'
+import { h, ORIGIN, PROVENANCE, setText } from '../ui/dom'
 import { compress, diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
 import { triangleOutline } from './geometry'
@@ -81,6 +81,7 @@ function simOverlay(store: Store): HTMLElement {
   const update = () => {
     const p = simPanel(store.get())
     badge.dataset.provenance = p.provenance
+    badge.title = ORIGIN[p.provenance]
     setText(badge, PROVENANCE[p.provenance])
     setText(text, p.progress !== null ? 'Simulating…' : p.reason ?? '')
     bar.hidden = p.progress === null

@@ -16,7 +16,7 @@ const frame = async (page: Page) => {
   return page.locator('.viewport canvas').screenshot({ style: '.intro { visibility: hidden !important }' })
 }
 
-test('first visit opens it, reload after Skip does not, Help reopens it', async ({ page }) => {
+test('first visit opens it, reload after Skip does not, the Help panel reopens it', async ({ page }) => {
   await expect(dialog(page)).toBeVisible()
   await button(page, 'Skip').click()
   await expect(dialog(page)).toBeHidden()
@@ -24,10 +24,11 @@ test('first visit opens it, reload after Skip does not, Help reopens it', async 
   await expect(page.locator('[data-tour="primary"]')).toBeVisible()
   await expect(dialog(page)).toBeHidden()
   await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByRole('button', { name: 'Watch the 3D introduction' }).click()
   await expect(dialog(page)).toContainText(STOPS[0][1])
 })
 
-test('keyboard only through the four stops and Start the first mission', async ({ page }) => {
+test('keyboard only through the four stops and Start the first tutorial', async ({ page }) => {
   await expect(button(page, 'Next')).toBeFocused()
   for (const [scale, sentence] of STOPS) {
     await expect(dialog(page)).toContainText(scale)
@@ -37,10 +38,10 @@ test('keyboard only through the four stops and Start the first mission', async (
   }
   await expect(dialog(page)).toContainText('the current is compared with a model')
   await expect(button(page, 'Open the workspace')).toBeVisible()
-  await tabTo(page, button(page, 'Start the first mission'))
+  await tabTo(page, button(page, 'Start the first tutorial'))
   await page.keyboard.press('Enter')
   await expect(dialog(page)).toBeHidden()
-  await expect(page.locator('#app')).toHaveAttribute('data-mission', 'tune')
+  await expect(page.locator('#app')).toHaveAttribute('data-tutorial', 'basics')
   await page.reload()
   await expect(dialog(page)).toBeHidden()
 })

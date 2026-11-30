@@ -161,7 +161,11 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
     ctx.fillStyle = color('var(--text)'); ctx.fill()
     ctx.strokeStyle = color('var(--panel)'); ctx.lineWidth = 2; ctx.stroke()
     const flip = px(m.x) > left + w * 0.7
-    text(m.label, px(m.x) + (flip ? -8 : 8), Math.max(top + 10, py(m.y) - 7), 'var(--text)', flip ? 'right' : 'left')
+    const at = px(m.x) + (flip ? -8 : 8), base = Math.max(top + 10, py(m.y) - 9), size = ctx.measureText(m.label).width
+    ctx.fillStyle = color('var(--panel)'); ctx.globalAlpha = 0.85 // readable over the curve
+    ctx.fillRect(flip ? at - size - 2 : at - 2, base - 11, size + 4, 15)
+    ctx.globalAlpha = 1
+    text(m.label, at, base, 'var(--text)', flip ? 'right' : 'left')
   }
   if (hoverX !== undefined) {
     line(px(hoverX), top, px(hoverX), top + h, 'var(--focus)', [3, 3])

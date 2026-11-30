@@ -1,6 +1,7 @@
-import { expect, holdSimulation, mode, tabTo, test } from './app'
+import { expect, holdSimulation, mode, panel, tabTo, test } from './app'
 
 test('a term opens its definition on hover and focus, beside the word, and Escape closes it', async ({ page }) => {
+  await panel(page, 'help')
   const term = page.locator('.sentences [data-term="gap"]')
   const popover = page.locator('#term-popover')
   await term.hover()
@@ -21,6 +22,7 @@ test('a term opens its definition on hover and focus, beside the word, and Escap
 })
 
 test('every term is reachable by keyboard from the All terms list', async ({ page }) => {
+  await panel(page, 'help')
   const summary = page.getByText('All terms', { exact: true })
   await tabTo(page, summary)
   await page.keyboard.press('Enter')

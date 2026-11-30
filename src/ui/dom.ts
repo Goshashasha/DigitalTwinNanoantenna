@@ -1,6 +1,14 @@
 import { RANGES, type Provenance } from '../physics/types'
 
-export const PROVENANCE: Record<Provenance, string> = { estimated: 'Estimated', simulated: 'Simulated, 2D, unvalidated', 'mock-measured': 'Mock measured' }
+export const PROVENANCE: Record<Provenance, string> = { estimated: 'Estimated', simulated: 'Simulated (2D)', 'mock-measured': 'Mock measured' }
+/** Where a value comes from. The badge names an origin, not a progress: it stays as long as the value does. */
+export const ORIGIN: Record<Provenance, string> = {
+  estimated: 'A quick calculation: the field is read in a table of earlier simulations, the current comes from a simplified emission law.',
+  simulated: "Computed for this exact design by solving Maxwell's equations on a flat (2D) grid. Never checked against a real antenna, so not validated.",
+  'mock-measured': 'Made up by the mock hardware. No instrument is connected.',
+}
+/** The badge of a value. */
+export const badge = (tag: string, p: Provenance) => h(tag, { className: 'badge', 'data-provenance': p, title: ORIGIN[p] }, PROVENANCE[p])
 
 /** Creates an element. Hyphenated keys, role and for are attributes; the rest are properties. */
 export function h(tag: string, props: object = {}, ...children: (Node | string)[]): HTMLElement {

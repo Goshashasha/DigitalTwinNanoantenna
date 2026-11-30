@@ -73,15 +73,15 @@ test('tabs follow the arrow keys', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'CEP response' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Compare then Clear comparison', async ({ page }) => {
+test('Set as reference then Clear reference', async ({ page }) => {
   await holdSimulation(page)
   await page.getByRole('tab', { name: 'Spectrum' }).click()
   const canvas = page.locator(plots)
-  await page.getByRole('button', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Set as reference' }).click()
   await page.locator('#field-gap').fill('30')
   await expect(canvas).toHaveAttribute('aria-label', /Reference from/)
   await expect(page.locator('.metrics')).toContainText(/vs reference -\d+\.\d\d×/) // a wider gap enhances less
-  await page.getByRole('button', { name: 'Clear comparison' }).click()
+  await page.getByRole('button', { name: 'Clear reference' }).click()
   await expect(canvas).not.toHaveAttribute('aria-label', /Reference from/)
   await expect(page.locator('.metrics')).not.toContainText('vs reference')
 })

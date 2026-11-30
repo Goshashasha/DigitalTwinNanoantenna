@@ -1,11 +1,13 @@
 // "What this means": plain sentences written by rules from the current state, and the term definitions.
 import { residualPct } from '../adapters/mock'
 import { MEASURABLE } from '../physics/emission'
+import { picture } from '../onboarding/pictures'
 import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
-import { RANGES } from '../physics/types'
+import { bestAt, laserShare, sharePercent } from '../physics/share'
+import type { Provenance } from '../physics/types'
 import { activeResult, estimateResult, type AppState, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
-import { h } from './dom'
+import { badge, h, ORIGIN } from './dom'
 import { formatShare } from './format'
 
 type Tone = 'neutral' | 'service' | 'critical'
@@ -70,12 +72,9 @@ function modeling(s: AppState): Sentence[] {
   const out: Sentence[] = []
   if (pol > 60)
     out.push(say(`Polarization is ${pol}°: the field is far from the antenna axis, so the field enhancement is only ${r.enhancement.toFixed(1)}×.`, 'service'))
-  const best = r.spectrum(r.resonance)
-  if (best > 0) { // no response at all, nothing to compare the laser with
-    const share = r.spectrum(lambda) / best
-    const atEdge = r.resonance === RANGES.lambda.min || r.resonance === RANGES.lambda.max
-    out.push(say(`The laser is at ${Math.floor(100 * share + 1e-9)} % of this antenna's best response, which is at ${atEdge ? (r.resonance === RANGES.lambda.max ? 'or beyond ' : 'or below ') : ''}${r.resonance.toFixed(0)} nm.${share >= 0.95 ? ' The antenna is tuned.' : ''}`))
-  }
+  const tuned = laserShare(r, lambda)
+  if (tuned !== null)
+    out.push(say(`The laser is at ${sharePercent(tuned)} % of this antenna's best response, which is ${bestAt(r)}.${tuned >= 0.95 ? ' The antenna is tuned.' : ''}`))
   if (wear > 0) {
     // the wear sentence names the new gap, so it stands in for the gap sentence
     out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
@@ -156,7 +155,14 @@ export function mountExplain(el: HTMLElement, store: Store): void {
   const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
     h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
   const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the model' })
-  el.append(h('h2', {}, 'What this means'), list, h('details', { className: 'glossary' }, h('summary', {}, 'Model assumptions'), assumptions), glossary)
+  const introduction = h('div', { className: 'help-intro' }, picture('field'),
+    h('p', { className: 'note' }, 'A 3D zoom from the laser table down to the gap, then why a twin is needed.'),
+    h('button', { type: 'button', onclick: () => store.set({ introOpen: true }) }, 'Watch the 3D introduction'))
+  const origins = h('dl', { className: 'origins' }, ...(Object.keys(ORIGIN) as Provenance[]).flatMap((p) =>
+    [h('dt', {}, badge('span', p)), h('dd', {}, ORIGIN[p])]))
+  el.append(h('h3', {}, 'What this means'), list, h('h3', {}, 'See it in 3D'), introduction,
+    h('h3', {}, 'Where each value comes from'), origins,
+    h('details', { className: 'glossary' }, h('summary', {}, 'Model assumptions'), assumptions), glossary)
   let shown = ''
   let noted = ''
   const update = () => {

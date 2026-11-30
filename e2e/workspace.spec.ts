@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, holdSimulation, mode, numberInput, primary, recordPrimary, step, tabTo, test } from './app'
+import { expect, holdSimulation, mode, numberInput, panel, primary, recordPrimary, step, tabTo, test } from './app'
 
 async function startExperiment(page: Page) {
   await mode(page, 'Experimental')
@@ -279,4 +279,37 @@ test('typing a target during an experiment applies only the value finally entere
   await page.keyboard.press('Enter')
   await expect(page.locator('.events')).toContainText('target 150.0 Hz', { timeout: 4000 })
   await expect(page.locator('.events').getByText('Mock laser correction')).toHaveCount(1)
+})
+
+test('the page never scrolls, whatever the window, the mode, the panel and the tutorial', async ({ page }) => {
+  const sizes = [[1440, 900], [1366, 620], [1280, 560], [1920, 950]] as const
+  const still = async () => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      await page.mouse.move(5, 5)
+      await page.mouse.wheel(0, 600)
+      expect(await page.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollTop, document.body.scrollTop]), `${width}x${height}`).toEqual([0, 0, 0])
+    }
+  }
+  await still()
+  for (const id of ['numbers', 'log', 'help', 'tutorial'] as const) { await panel(page, id); await still() }
+  await page.getByRole('button', { name: 'Start: The laser drifts' }).click()
+  await panel(page, 'help')
+  await still()
+})
+
+test('header buttons open one panel at a time, and the 3D view takes the room when none is open', async ({ page }) => {
+  const width = async () => (await page.locator('.center').boundingBox())!.width
+  const narrow = await width()
+  await panel(page, 'numbers')
+  await expect(page.locator('.metrics')).toBeVisible()
+  await expect(page.locator('.tutorial-list')).toBeHidden()
+  await page.reload()
+  await expect(page.locator('.metrics')).toBeVisible() // remembered
+  await page.getByRole('button', { name: 'Close panel' }).click()
+  await expect(page.locator('.right')).toBeHidden()
+  await expect(page.locator('[data-tour="panel-numbers"]')).toBeFocused()
+  expect(await width()).toBeGreaterThan(narrow + 250)
+  await panel(page, 'log')
+  await expect(page.locator('.events')).toBeVisible()
 })

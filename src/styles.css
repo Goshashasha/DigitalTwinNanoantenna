@@ -33,7 +33,9 @@
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 'Atkinson Hyperlegible Next', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-#app { display: flex; flex-direction: column; height: 100vh; min-height: 640px; }
+/* the page itself never scrolls: each column does, when it has to */
+html, body { height: 100%; overflow: hidden; }
+#app { display: flex; flex-direction: column; height: 100%; }
 h1, h2, h3, p, ol, menu, dl, dd { margin: 0; }
 h1 { font-size: 15px; }
 h2, h3 { font-size: 13px; font-weight: 700; }
@@ -93,11 +95,19 @@ header { display: flex; align-items: center; gap: 14px; background: var(--panel)
 @keyframes travel-back { from { left: calc(100% - 8px); opacity: 1; } to { left: 0; opacity: 1; } }
 .loop-message { color: var(--text-2); text-align: center; }
 
-.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 3px; padding: 3px; }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 3px; padding: 3px; }
+.workspace:has(.right[hidden]) { grid-template-columns: 280px minmax(0, 1fr); }
 .left, .right { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
-.left > *, .right > section { padding: 10px 12px; }
-.right { overflow: auto; gap: 4px; }
-.right > section:empty { display: none; }
+.left { overflow: auto; }
+.left > * { padding: 10px 12px; }
+.right { position: relative; gap: 3px; background: none; }
+.right > section { background: var(--panel); padding: 10px 12px; }
+.coach { flex: 0 1 auto; min-height: 120px; overflow: auto; border-top: 3px solid var(--gold); }
+.panel { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); margin-bottom: 8px; padding-bottom: 4px; }
+.panel-head h2 { border: 0; margin: 0; padding: 0; }
+.panel-head button { padding: 1px 8px; }
+.panel-body { flex: 1; min-height: 0; overflow: auto; position: relative; }
 .settings { flex: 1 1 auto; min-height: 120px; overflow: auto; }
 .primary-slot { flex: none; border-top: 1px solid var(--line); }
 .primary { width: 100%; background: var(--selection); border-color: #5b9bdb; font-weight: 700; padding: 9px; }
@@ -119,20 +129,20 @@ summary { padding: 4px 0; font-weight: 700; }
 .line .badge { grid-column: 1 / -1; justify-self: end; }
 .history { padding-left: 18px; }
 
-.center { display: grid; grid-template-rows: minmax(280px, 1.15fr) minmax(240px, 1fr); gap: 3px; min-width: 0; min-height: 0; }
+.center { display: grid; grid-template-rows: minmax(230px, 1.15fr) minmax(215px, 1fr); gap: 3px; min-width: 0; min-height: 0; overflow: auto; }
 .scene, .charts { background: var(--panel); min-width: 0; min-height: 0; position: relative; }
 
-.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.metrics { display: grid; gap: 6px; margin-top: 8px; }
 .metrics > div { background: var(--bg); padding: 6px 8px; }
-.metrics dd { font-size: 19px; text-wrap: balance; }
-.metrics dd.badge, .metrics dd.delta { font-size: 11px; }
-.metrics dd.delta { display: block; color: var(--text-2); }
+.metrics dt { color: var(--text); font-weight: 700; }
+.metrics dd { font-size: 19px; }
+.metrics dd.badge, .metrics dd.delta, .metrics dd.meaning { font-size: 11px; }
+.metrics dd.delta { color: var(--text); }
+.metrics dd.meaning { color: var(--text-2); margin-bottom: 3px; }
 .badge { display: inline-block; white-space: nowrap; border: 1px solid var(--edge); padding: 0 4px; color: var(--text-2); }
 .badge[data-provenance='mock-measured'] { border-color: var(--measured); }
 .badge[data-provenance='estimated'] { border-color: var(--predicted); border-style: dashed; }
 .badge[data-provenance='simulated'] { border-color: var(--predicted); }
-/* the long name of a simulation wraps where a column is narrow */
-.metrics .badge[data-provenance='simulated'] { white-space: normal; }
 .log { list-style: none; padding: 0; overflow-wrap: anywhere; }
 .log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .log time { color: var(--text-2); }
@@ -140,16 +150,57 @@ summary { padding: 4px 0; font-weight: 700; }
 .log li[data-kind='warning'] { border-left: 3px solid var(--service); padding-left: 6px; }
 .log li[data-kind='safe-pause'] { border-left: 3px solid var(--critical); padding-left: 6px; }
 
-/* missions: the panel stays in the right column, the concerned control is only outlined */
-.mission ol { list-style: none; padding: 0; margin: 8px 0; }
-.mission li { padding: 4px 0 4px 20px; position: relative; color: var(--text-2); }
-.mission li::before { content: '○'; position: absolute; left: 2px; }
-.mission li[data-state='done']::before { content: '✓'; color: var(--text); }
-.mission li[data-state='current'] { color: var(--text); }
-.mission li[data-state='current']::before { content: '▶'; color: var(--text); }
-.mission-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.mission-list > div { padding: 8px 0; border-bottom: 1px solid var(--line); }
-.tour-target { outline: 3px dashed var(--text); outline-offset: 2px; }
+/* tutorials: the coach stays in the right column, the concerned control is only outlined */
+progress { appearance: none; width: 100%; height: 6px; border: 0; background: var(--line); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--gold); }
+progress::-moz-progress-bar { background: var(--gold); }
+.coach-text { font-size: 15px; font-weight: 700; margin: 8px 0; }
+.segments { display: flex; gap: 3px; margin: 4px 0 8px; }
+.segments span { flex: 1; height: 5px; background: var(--line); }
+.segments [data-state='done'] { background: var(--gold); }
+.segments [data-state='current'] { background: var(--text); }
+.gauge { position: relative; height: 12px; background: var(--bg); border: 1px solid var(--edge); margin-top: 8px; }
+.gauge-fill { position: absolute; inset: 0 auto 0 0; background: var(--gold); }
+.gauge-goal { position: absolute; top: -4px; bottom: -4px; border-left: 3px solid var(--text); }
+.gauge-text { margin: 6px 0 8px; }
+.tutorial-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tutorial-actions .primary { width: auto; padding: 5px 9px; }
+.overall { margin: 8px 0; }
+.tutorial-list { list-style: none; padding: 0; }
+.tutorial-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 8px 0 8px 10px; border-top: 1px solid var(--line); border-left: 3px solid var(--line); margin-top: 6px; }
+.tutorial-list li[data-state='current'] { border-left-color: var(--text); }
+.tutorial-list li[data-state='done'] { border-left-color: var(--gold); }
+.tutorial-list h3 { margin: 0; }
+.tutorial-list .note, .tutorial-list progress { grid-column: 1 / -1; }
+.tutorial-list button { justify-self: start; margin-top: 4px; }
+.tutorial-state, .count { color: var(--text-2); font-size: 11px; }
+button.open { background: var(--selection); border-color: var(--text); }
+.open .count { color: var(--text); }
+.tour-target { outline: 3px dashed var(--gold); outline-offset: 2px; animation: beckon 1.2s ease-in-out 3; }
+@keyframes beckon { 50% { outline-offset: 6px; } }
+/* inside a clipped bar the outline would be cut */
+.chart-bar .tour-target, .scene-bar .tour-target, .loop .tour-target, .actions .tour-target { outline-offset: -3px; animation: none; }
+.picture { background: #17191c; padding: 4px; }
+.picture svg { display: block; width: 100%; }
+.picture path { fill: none; stroke-width: 2; }
+.picture text { fill: var(--text-2); font-size: 11px; }
+.picture .gold { fill: var(--gold); }
+.picture .glow { fill: #ff8a9b; opacity: 0.45; }
+.picture .predicted { stroke: var(--predicted); }
+.picture .measured { stroke: var(--measured); }
+.picture .ghost { stroke: var(--predicted); stroke-dasharray: 2 3; }
+.picture .line { stroke: var(--text); }
+.picture .white { stroke: var(--text); stroke-width: 5; }
+.picture .faint { stroke: var(--edge); stroke-width: 1; fill: none; }
+.picture .box { fill: none; stroke: var(--edge); }
+.picture .lit { fill: var(--selection); stroke: var(--text); }
+.picture .warn { fill: var(--service); }
+.picture .band { fill: #47a9d455; }
+.picture .stop { fill: #4a2424; stroke: var(--critical); }
+.help-intro button { margin-top: 6px; }
+.origins dt { margin-top: 6px; }
+.origins dd { color: var(--text-2); font-size: 12px; }
 
 /* introduction: the 3D view takes the whole window, the rest of the page is inert */
 #app[data-intro] .scene { position: fixed; inset: 0; z-index: 20; background: #17191c; }
@@ -198,9 +249,7 @@ button.term:hover { background: var(--raised); }
 .scene-status:not([hidden]) ~ .sim { top: 38px; } /* under "Model, not measured" */
 .sim span:empty { display: none; }
 .sim button { font-size: 11px; padding: 2px 10px; }
-/* thin, and drawn the same by the three browsers */
-.sim progress { appearance: none; width: 160px; height: 4px; border: 0; background: var(--line); }
-.sim progress::-webkit-progress-bar { background: var(--line); }
+.sim progress { width: 160px; height: 4px; }
 .sim progress::-webkit-progress-value { background: var(--predicted); }
 .sim progress::-moz-progress-bar { background: var(--predicted); }
 .timeline-bar { display: flex; align-items: center; gap: 10px; padding: 3px 8px; border-top: 1px solid var(--line); }
@@ -247,8 +296,10 @@ button.term:hover { background: var(--raised); }
 footer { background: var(--panel); padding: 3px 12px; }
 
 @media (max-width: 999px) {
+  html, body { height: auto; overflow: visible; }
   #app { height: auto; }
-  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .workspace, .workspace:has(.right[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .left, .center, .panel-body, .coach { overflow: visible; }
   .center { grid-template-rows: 420px 420px; }
   .dial { flex-basis: 150px; }
   .loop-row { flex-direction: column; gap: 2px; }

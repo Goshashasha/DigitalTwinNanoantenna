@@ -1,6 +1,6 @@
 import { mountCharts } from './charts/mount'
 import { mountIntroduction } from './onboarding/introduction'
-import { mountMissionPanel } from './onboarding/missionPanel'
+import { mountTutorials } from './onboarding/tutorialPanel'
 import { mountScene } from './scene/antenna'
 import { workerRunner } from './sim/runner'
 import { createStore, onExternalChange, simulate } from './state'
@@ -31,7 +31,7 @@ const scene = mountScene(slots.scene, store)
 mountBench(slots.bench, store)
 mountLog(slots.log, store)
 mountExplain(slots.explain, store)
-mountMissionPanel(slots.mission, store, slots.actions)
+mountTutorials(slots.coach, slots.tutorial, store)
 mountIntroduction(document.getElementById('app')!, store, scene) // last: it takes the focus
 simulate(store) // the design kept from the last visit
 

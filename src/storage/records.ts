@@ -1,12 +1,15 @@
 // localStorage records and design files. Everything read from outside is validated field by field.
 import { DEFAULT_DESIGN, DEFAULT_SCENARIO, RANGES, type Design, type Metal, type Scenario } from '../physics/types'
+import type { PanelId, TutorialId } from '../state'
 import { createRecord, type AssetRecord, type Controls, type EventKind } from '../twin/session'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string }
-export interface UiPrefs { design: Design; scenario: Scenario; moreOpen: string[]; introSeen: boolean }
+export interface UiPrefs { design: Design; scenario: Scenario; panel: PanelId | null; tutorialsDone: TutorialId[]; moreOpen: string[]; introSeen: boolean }
 
 const ASSETS = 'phz-assets-v2' // 'phz-assets-v1' belongs to the first prototype: never read, never removed
 const PREFS = 'phz-prefs-v1'
+const PANELS: unknown[] = ['tutorial', 'numbers', 'log', 'help', null] satisfies (PanelId | null)[]
+const TUTORIALS: TutorialId[] = ['basics', 'tune', 'drift', 'ageing']
 const METALS: Metal[] = ['Au', 'Ag', 'Cu', 'Al']
 const KINDS: EventKind[] = ['connect', 'calibration', 'start', 'stop', 'correction', 'warning', 'safe-pause', 'service', 'disturbance', 'info']
 
@@ -146,7 +149,10 @@ export function loadPrefs(st: Storage | null): UiPrefs {
   try { if (st) raw = read(st, PREFS) } catch { /* blocked storage: defaults */ }
   const design = checkDesign(raw.design)
   const scenario = numbers(raw.scenario, ['wear', 'pulses'], 'scenario')
+  const done: unknown[] = Array.isArray(raw.tutorialsDone) ? raw.tutorialsDone : []
   return {
+    panel: PANELS.includes(raw.panel) ? (raw.panel as PanelId | null) : 'tutorial',
+    tutorialsDone: TUTORIALS.filter((id) => done.includes(id)),
     design: design.ok ? design.value : { ...DEFAULT_DESIGN },
     scenario: scenario.ok ? scenario.value : { ...DEFAULT_SCENARIO },
     moreOpen: Array.isArray(raw.moreOpen) ? raw.moreOpen.filter((v): v is string => typeof v === 'string') : [],

@@ -167,15 +167,16 @@ test('key numbers show the signed difference with the pinned design', () => {
   store.set({ pinned: { design: store.get().design, scenario: store.get().scenario } })
   store.set({ design: { ...store.get().design, gap: 8 } })
   const numbers = Object.fromEntries(keyNumbers(store.get()).map((n) => [n.label, n.delta]))
-  expect(Object.keys(numbers)).toEqual(['Field enhancement', 'Peak local field', 'CEP-sensitive current', 'Share of total'])
+  expect(Object.keys(numbers)).toEqual(['Field enhancement', 'Laser tuning', 'Peak local field', 'CEP-sensitive current', 'Share of total'])
   expect(numbers['Field enhancement']).toMatch(/^\+\d+\.\d\d×$/)
+  expect(numbers['Laser tuning']).toMatch(/^[+-]\d+ %$/)
   expect(numbers['Peak local field']).toMatch(/^\+\d+\.\d V\/nm$/)
   expect(numbers['CEP-sensitive current']).toMatch(/^[+−]\d+(\.\d+)? [afpn]A$/)
   expect(numbers['Share of total']).toMatch(/^[+−][\d.]+ %$/)
 })
 
 test('key numbers: values of the default design', () => {
-  expect(keyNumbers(open().get()).map((n) => n.value)).toEqual(['15.18×', '21.2 V/nm', '106 fA', '0.087 %'])
+  expect(keyNumbers(open().get()).map((n) => n.value)).toEqual(['15.18×', '77 %', '21.2 V/nm', '106 fA', '0.087 %'])
 })
 
 test('readout interpolates each series that covers x', () => {
