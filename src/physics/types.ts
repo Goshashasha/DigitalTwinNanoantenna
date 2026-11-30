@@ -14,6 +14,7 @@ export interface Design {
   pol: number // deg
   rep: number // MHz
   material: Metal
+  index: number // refractive index around the antenna, uniform: read by the simulation only
 }
 
 export interface Scenario {
@@ -24,7 +25,7 @@ export interface Scenario {
 export interface Range { min: number; max: number; step: number; label: string; unit: string }
 
 type RangeKey =
-  | 'gap' | 'length' | 'radius' | 'thickness' | 'lambda' | 'duration' | 'energy' | 'cep' | 'pol' | 'rep' | 'wear' | 'pulses'
+  | 'gap' | 'length' | 'radius' | 'thickness' | 'lambda' | 'duration' | 'energy' | 'cep' | 'pol' | 'rep' | 'index' | 'wear' | 'pulses'
   | 'time' | 'targetCep' | 'targetCeo' | 'tolCep' | 'tolCeo' | 'warn' | 'critical' | 'interval' | 'driftCep' | 'driftCeo' | 'loss'
 
 const range = (label: string, unit: string, min: number, max: number, step = 1): Range => ({ label, unit, min, max, step })
@@ -40,6 +41,7 @@ export const RANGES: Record<RangeKey, Range> = {
   cep: range('CEP', 'deg', -180, 180),
   pol: range('Polarization', 'deg', 0, 90),
   rep: range('Repetition rate', 'MHz', 1, 100),
+  index: range('Surrounding index', '', 1, 2.5, 0.01),
   wear: range('Wear', '%', 0, 100),
   pulses: range('Pulse count (log10)', '', 0, 14, 0.1),
   time: range('Time', 'fs', -15, 15, 0.1),
@@ -55,7 +57,7 @@ export const RANGES: Record<RangeKey, Range> = {
   loss: range('Added sensitivity loss', '%', 0, 100),
 }
 
-export const DEFAULT_DESIGN: Design = { gap: 10, length: 220, radius: 4, thickness: 20, lambda: 1177, duration: 10, energy: 190, cep: 0, pol: 0, rep: 78, material: 'Au' }
+export const DEFAULT_DESIGN: Design = { gap: 10, length: 220, radius: 4, thickness: 20, lambda: 1177, duration: 10, energy: 190, cep: 0, pol: 0, rep: 78, material: 'Au', index: 1.27 }
 export const DEFAULT_SCENARIO: Scenario = { wear: 0, pulses: 9 }
 
 export type Provenance = 'estimated' | 'simulated' | 'mock-measured'

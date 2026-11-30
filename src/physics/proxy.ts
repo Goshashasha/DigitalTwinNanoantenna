@@ -1,12 +1,12 @@
 // Geometry, resonance, enhancement and field map: heuristic formulas of the first prototype, with demonstration
 // coefficients. The field is scaled to V/nm and its currents come from emission.ts.
-import { currentDensity, incidentPeak, netCurrent, summarize, WORK_FUNCTION, type EmissionInput, type EmissionSummary } from './emission'
+import { currentDensity, emissionNotes, incidentPeak, netCurrent, summarize, WORK_FUNCTION, type EmissionInput, type EmissionSummary } from './emission'
 import type { Design, FieldMap, Metal, PhysicsResult, Scenario } from './types'
 
 const METAL_OFFSET: Record<Metal, number> = { Au: 0, Ag: -110, Cu: 55, Al: -210 } // nm
 const LIGHT = 299.792458 // nm/fs
 // 20 is enough for the first harmonic, but the current at one phase keeps an aliasing ripple above about 15 fs
-const STEPS_PER_CYCLE = 40
+export const STEPS_PER_CYCLE = 40
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 export function wave(d: Design, tFs: number, phiDeg = d.cep): number {
@@ -15,10 +15,15 @@ export function wave(d: Design, tFs: number, phiDeg = d.cep): number {
 
 export const exposureSeconds = (d: Design, s: Scenario) => 10 ** s.pulses / (d.rep * 1e6)
 
+/** Hypothetical wear (0 to 1 inside) widens the gap and rounds the tips. */
+export function effectiveGeometry(d: Design, s: Scenario): { gap: number; radius: number } {
+  const w = s.wear / 100
+  return { gap: d.gap * (1 + 0.65 * w), radius: d.radius + 12 * w }
+}
+
 export function computeProxy(d: Design, s: Scenario): PhysicsResult {
   const w = s.wear / 100
-  const gap = d.gap * (1 + 0.65 * w)
-  const radius = d.radius + 12 * w
+  const { gap, radius } = effectiveGeometry(d, s)
   const resonance = 780 + 1.7 * d.length + 1.8 * gap + METAL_OFFSET[d.material] + 70 * w
   const detuning = (lambda: number) => 1 + ((lambda - resonance) / 170) ** 2
   const enhancement = 1 + ((24 * Math.sqrt(10 / gap) * Math.exp(-radius / 25) * Math.abs(Math.cos(rad(d.pol)))) / detuning(d.lambda)) * (1 - 0.5 * w)
@@ -51,13 +56,7 @@ export function computeProxy(d: Design, s: Scenario): PhysicsResult {
     get field() { return (map ??= fieldMap(d, gap, radius, enhancement, incident)) },
     units: { field: 'V/nm', current: 'pA', emission: 'µA' },
     provenance: { field: 'estimated', enhancement: 'estimated', spectrum: 'estimated', current: 'estimated' },
-    get notes() {
-      return [
-        'Waveguide coupling and mode area are assumed equal to Yang 2020.',
-        'No image charge, no space charge, every emitted electron is collected.',
-        ...(summarized().beyondRange ? ['Beyond the range where this simple law is reliable'] : []),
-      ]
-    },
+    get notes() { return emissionNotes(summarized()) },
   }
 }
 

@@ -5,7 +5,7 @@ import { DEFAULT_DESIGN, DEFAULT_SCENARIO, RANGES, type Design, type PhysicsResu
 import golden from './fixtures/legacy-golden.json'
 
 test.each(golden)('matches the prototype', ({ input, out }) => {
-  const { wear, ...rest } = input as Omit<Design, 'thickness'> & { wear: number }; const d = { ...rest, thickness: 20 }
+  const { wear, ...rest } = input as Omit<Design, 'thickness' | 'index'> & { wear: number }; const d = { ...rest, thickness: 20, index: 1.27 }
   const r = computeProxy(d, { wear, pulses: 9 })
   expect(r.effectiveGap).toBeCloseTo(out.g, 10); expect(r.effectiveRadius).toBeCloseTo(out.r, 10)
   expect(r.resonance).toBeCloseTo(out.res, 10);  expect(r.enhancement).toBeCloseTo(out.enh, 10)

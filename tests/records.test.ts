@@ -130,6 +130,18 @@ test('stage A record and design file without thickness load with 20', () => {
   expect(parseDesign({ design: old, scenario: { wear: 0, pulses: 1e9 } })).toMatchObject({ ok: true, value: { design: { gap: 14, thickness: 20 } } })
 })
 
+test('records and design files without an index load with 1.27, and a wrong one is refused', () => {
+  const { index: _i, ...old } = { ...D, gap: 14 }
+  const record = { ...usedRecord(), design: old }
+  const st = memoryStorage({ [KEY]: JSON.stringify({ 'ANT-001': record }), 'phz-prefs-v1': JSON.stringify({ design: old }) })
+  expect(loadRecords(st).records['ANT-001']!.design).toEqual({ ...old, index: 1.27 })
+  expect(loadPrefs(st).design).toEqual({ ...old, index: 1.27 })
+  expect(parseDesign({ design: old, scenario: { wear: 0, pulses: 1e9 } })).toMatchObject({ ok: true, value: { design: { gap: 14, index: 1.27 } } })
+  const wrong = parseDesign({ design: { ...D, index: 0.5 }, scenario: { wear: 0, pulses: 1e9 } })
+  expect(!wrong.ok && wrong.reason).toContain('design.index')
+  expect(parseDesign({ design: { ...D, index: 1.8 }, scenario: { wear: 0, pulses: 1e9 } })).toMatchObject({ ok: true, value: { design: { index: 1.8 } } })
+})
+
 test('nextAssetId', () => {
   expect(nextAssetId(['ANT-001', 'ANT-002'])).toBe('ANT-003')
   expect(nextAssetId(['ANT-009', 'x'])).toBe('ANT-010')

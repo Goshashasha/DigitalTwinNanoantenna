@@ -39,6 +39,13 @@ export interface EmissionSummary {
   beyondRange: boolean // peakField > phi²/1.44
 }
 
+/** The assumptions every current rests on, and the warning of this pulse. */
+export const emissionNotes = (summary: EmissionSummary) => [
+  'Waveguide coupling and mode area are assumed equal to Yang 2020.',
+  'No image charge, no space charge, every emitted electron is collected.',
+  ...(summary.beyondRange ? ['Beyond the range where this simple law is reliable'] : []),
+]
+
 const samplings = new WeakMap<EmissionInput, [cosine: Float64Array, sine: Float64Array]>()
 
 /** The field at tMin, tMin + dt … up to tMax, at any phase, from two samplings made once per input. */

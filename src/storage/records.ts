@@ -32,12 +32,13 @@ function numbers<K extends keyof typeof RANGES>(x: unknown, keys: readonly K[], 
 function checkDesign(x: unknown): Parsed<Design> {
   const checked = numbers(x, ['gap', 'length', 'radius', 'lambda', 'duration', 'energy', 'cep', 'pol', 'rep'], 'design')
   if (!checked.ok) return checked
-  // records and design files of stage A have no thickness
-  const film = numbers({ thickness: DEFAULT_DESIGN.thickness, ...(x as Obj) }, ['thickness'], 'design')
-  if (!film.ok) return film
+  // records and design files of stage A have no thickness, those of stages A and B no index
+  const { thickness, index } = DEFAULT_DESIGN
+  const later = numbers({ thickness, index, ...(x as Obj) }, ['thickness', 'index'], 'design')
+  if (!later.ok) return later
   const material = (x as Obj).material as Metal
   if (!METALS.includes(material)) return refuse(`design.material must be one of ${METALS.join(', ')}`)
-  return { ok: true, value: { ...checked.value, ...film.value, material } }
+  return { ok: true, value: { ...checked.value, ...later.value, material } }
 }
 
 export function parseDesign(x: unknown): Parsed<{ design: Design; scenario: Scenario }> {
