@@ -1,4 +1,5 @@
 // Page frame: header, notices, the three columns, key numbers, footer.
+import { MEASURABLE } from '../physics/emission'
 import type { Provenance } from '../physics/types'
 import { activeResult, pinnedResult, setMode, type AppState, type Mode, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
@@ -34,8 +35,8 @@ export function keyNumbers(s: AppState): KeyNumber[] {
         delta: was && signed(now.peakField - was.peakField, 1, ' V/nm') },
       { label: 'CEP-sensitive current', value: formatCurrent(now.cepAmplitude), badge: r.provenance.current,
         delta: was && signedWith(formatCurrent, now.cepAmplitude - was.cepAmplitude) },
-      { label: 'Share of total', value: formatShare(now.share), badge: r.provenance.current,
-        delta: was && signedWith(formatShare, now.share - was.share) },
+      { label: 'Share of total', value: now.totalCurrent < MEASURABLE ? '—' : formatShare(now.share), badge: r.provenance.current,
+        delta: was && now.totalCurrent >= MEASURABLE && was.totalCurrent >= MEASURABLE ? signedWith(formatShare, now.share - was.share) : undefined },
     ]
   }
   const { session } = s

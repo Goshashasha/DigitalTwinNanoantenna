@@ -1,7 +1,7 @@
 // CEP-sensitive current against hypothetical wear. It is not monotonic: nothing here may smooth or sort it.
 import { computeProxy } from '../physics/proxy'
 import type { Design } from '../physics/types'
-import { activeResult, type AppState } from '../state'
+import { activeResult, pinnedResult, type AppState } from '../state'
 import { formatCurrent } from '../ui/format'
 import type { PlotSpec, Series } from './plot'
 
@@ -24,11 +24,14 @@ export function spec(s: AppState): PlotSpec {
   const series: Series[] = [{ name: 'CEP-sensitive current', color: 'var(--predicted)', dash: true, points: curve(s.design) }]
   if (s.pinned) series.push({ name: 'Reference', color: 'var(--text)', dash: true, faint: true, points: curve(s.pinned.design) })
   const here = r.emissionSummary.cepAmplitude
-  const high = 1.15 * Math.max(here, ...series.flatMap((v) => v.points.map(([, y]) => y))) || 1
+  const high = 1.15 * Math.max(here, pinnedResult(s)?.emissionSummary.cepAmplitude ?? 0, ...series.flatMap((v) => v.points.map(([, y]) => y))) || 1
   return {
     title: 'Ageing scenario', badge: r.provenance.current, series,
     x: { label: 'Hypothetical wear', unit: '%', min: 0, max: 100 },
     y: { label: 'CEP-sensitive current', unit: '', min: 0, max: high, format: formatCurrent },
-    markers: [{ x: wear, y: here, label: `Wear ${wear}%` }],
+    markers: [
+      ...(s.pinned ? [{ x: s.pinned.scenario.wear, y: pinnedResult(s)!.emissionSummary.cepAmplitude, label: `Reference, wear ${s.pinned.scenario.wear}%` }] : []),
+      { x: wear, y: here, label: `Wear ${wear}%` },
+    ],
   }
 }

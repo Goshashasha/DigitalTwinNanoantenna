@@ -139,3 +139,9 @@ test('field reference layer peaks at incidentPeak', () => {
   r.field.sample('reference', 0, out)
   expect(Math.max(...out)).toBeCloseTo(peak, 5)
 })
+
+test('no aliasing ripple: the current at one phase follows its first harmonic at 15 fs', () => {
+  const r = proxy({ duration: 15 }), { cepAmplitude, cepPhaseDeg } = r.emissionSummary
+  for (const deg of [0, 18, 47, 90, 133, 170])
+    expect(Math.abs(r.cepResponse(deg) / cepAmplitude - Math.cos(((deg - cepPhaseDeg) * Math.PI) / 180)), `${deg}`).toBeLessThan(0.02)
+})

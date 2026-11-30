@@ -1,4 +1,5 @@
 import { measuredCurrent, predictedCurrent } from '../adapters/mock'
+import { MEASURABLE } from '../physics/emission'
 import { activeResult, type AppState } from '../state'
 import { formatCurrent } from '../ui/format'
 import type { PlotSpec } from './plot'
@@ -24,7 +25,8 @@ export function spec(s: AppState): PlotSpec {
     ],
     fillBetween: measured.length ? [0, 1] : undefined,
     message: session.status === 'safe-pause' ? 'Safe Pause: laser stopped, no measured current.'
-      : r.emissionSummary.cepAmplitude < 1e-6 ? 'This pulse is too long to give a measurable phase signal.' // below 1 aA
+      : r.emissionSummary.totalCurrent < MEASURABLE ? 'The local field is too weak to give a measurable current.'
+      : r.emissionSummary.cepAmplitude < MEASURABLE ? 'This pulse is too long to give a measurable phase signal.'
       : session.status === 'disconnected' ? 'Connect the antenna to measure.'
       : session.status === 'calibrating' ? 'Calibrating: no measurement yet.'
       : undefined,

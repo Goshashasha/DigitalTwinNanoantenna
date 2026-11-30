@@ -5,6 +5,8 @@ import type { Design, FieldMap, Metal, PhysicsResult, Scenario } from './types'
 
 const METAL_OFFSET: Record<Metal, number> = { Au: 0, Ag: -110, Cu: 55, Al: -210 } // nm
 const LIGHT = 299.792458 // nm/fs
+// 20 is enough for the first harmonic, but the current at one phase keeps an aliasing ripple above about 15 fs
+const STEPS_PER_CYCLE = 40
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 export function wave(d: Design, tFs: number, phiDeg = d.cep): number {
@@ -26,7 +28,7 @@ export function computeProxy(d: Design, s: Scenario): PhysicsResult {
   const area = Math.PI * radius * d.thickness * 1e-18 // m², emitting tip surface
   const pulse: EmissionInput = {
     waveform: (t, phiRad) => local(t, (phiRad * 180) / Math.PI),
-    tMin: -1.5 * d.duration, tMax: 1.5 * d.duration, dt: d.lambda / LIGHT / 20, workFunction: phi, area, repMHz: d.rep,
+    tMin: -1.5 * d.duration, tMax: 1.5 * d.duration, dt: d.lambda / LIGHT / STEPS_PER_CYCLE, workFunction: phi, area, repMHz: d.rep,
   }
   // computed on first use: sliders and the design map create many results that never need them
   let summary: EmissionSummary | undefined

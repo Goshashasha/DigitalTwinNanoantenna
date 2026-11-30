@@ -1,3 +1,4 @@
+import { MEASURABLE } from '../physics/emission'
 import type { PhysicsResult } from '../physics/types'
 import { activeResult, pinnedResult, type AppState } from '../state'
 import { formatCurrent, formatPower } from '../ui/format'
@@ -20,11 +21,11 @@ export const CAPTION = 'Different device, array of pairs on glass. Order of magn
 
 /** Rows of the literature check: quantity, this design, Yang 2020. */
 export function literature(s: AppState): [string, string, string][] {
-  const { cepAmplitude, share } = activeResult(s).emissionSummary
+  const { cepAmplitude, totalCurrent, share } = activeResult(s).emissionSummary
   return [
     ['Pulse', `${s.design.duration} fs`, '10 fs'],
     ['CEP-sensitive current per pair', formatCurrent(cepAmplitude), '1.3 pA, then 0.36 pA after degradation'],
-    ['Share of total', formatPower(share), '10⁻⁴ to 10⁻⁵'],
+    ['Share of total', totalCurrent < MEASURABLE ? '—' : formatPower(share), '10⁻⁴ to 10⁻⁵'],
   ]
 }
 

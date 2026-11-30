@@ -217,3 +217,17 @@ test('a short value axis is still graduated away from zero', () => {
   expect(valueTicks(-34.5, 34.5, 2)).toEqual([-20, 0, 20])
   expect(valueTicks(0, 100, 5)).toEqual(niceTicks(0, 100, 5))
 })
+
+test('too weak and too long are told apart, and no share is given for a current that is not measurable', () => {
+  const store = open(); store.set({ design: { ...DEFAULT_DESIGN, pol: 90 } })
+  expect(keyNumbers(store.get()).at(-1)!.value).toBe('—')
+  expect(literature(store.get()).at(-1)![1]).toBe('—')
+  registerDesign(store); act(store, { type: 'connect' }, tick)
+  expect(live(store.get()).message).toBe('The local field is too weak to give a measurable current.')
+})
+
+test('ageing marks the pinned wear as well', () => {
+  const store = open(); const { design, scenario } = store.get()
+  store.set({ pinned: { design, scenario }, scenario: { wear: 20, pulses: 9 } })
+  expect(ageing(store.get()).markers!.map((m) => m.x)).toEqual([0, 20])
+})

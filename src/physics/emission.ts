@@ -5,6 +5,9 @@ import type { Design, Metal } from './types'
 const A = 1.541434e-6 // A eV V⁻²
 const B = 6.83089 // eV^-1.5 V nm⁻¹
 
+/** pA. One attoampere: below it a current is called not measurable, and ratios of currents mean nothing. */
+export const MEASURABLE = 1e-6
+
 /** eV. Michaelson, J. Appl. Phys. 48, 4729 (1977), polycrystalline values. */
 export const WORK_FUNCTION: Record<Metal, number> = { Au: 5.1, Ag: 4.26, Cu: 4.65, Al: 4.28 }
 

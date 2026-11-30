@@ -1,5 +1,6 @@
 // "What this means": plain sentences written by rules from the current state, and the term definitions.
 import { residualPct } from '../adapters/mock'
+import { MEASURABLE } from '../physics/emission'
 import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
 import { activeResult, type AppState, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
@@ -76,7 +77,7 @@ function modeling(s: AppState): Sentence[] {
     // the wear sentence names the new gap, so it stands in for the gap sentence
     out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
     const unworn = activeResult({ ...s, scenario: { ...s.scenario, wear: 0 } })
-    if (r.emissionSummary.cepAmplitude > unworn.emissionSummary.cepAmplitude)
+    if (r.emissionSummary.cepAmplitude >= MEASURABLE && r.emissionSummary.cepAmplitude > unworn.emissionSummary.cepAmplitude)
       out.push(say('At this setting wear raises the phase signal. It depends on how the half-cycles balance, as Yang 2020 also cautions.'))
   } else if (r.effectiveGap < 10)
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is narrow, which concentrates the field strongly.`))
@@ -84,10 +85,10 @@ function modeling(s: AppState): Sentence[] {
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is wide, which concentrates the field much less.`))
   else
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap concentrates the field between the tips: a narrower gap would strengthen it.`))
-  const { share, peakField, beyondRange } = r.emissionSummary
+  const { share, totalCurrent, peakField, beyondRange } = r.emissionSummary
   const cycles = (s.design.duration * 299.792458) / lambda
   const range = beyondRange ? `; the ${peakField.toFixed(0)} V/nm peak field is beyond the range where this simple law is reliable` : ''
-  out.push(say(`The ${s.design.duration} fs pulse holds ${cycles.toFixed(1)} optical cycles, and the phase signal is ${formatShare(share)} of the emitted current${range}.`,
+  out.push(say(`The ${s.design.duration} fs pulse holds ${cycles.toFixed(1)} optical cycles, and ${totalCurrent < MEASURABLE ? 'the emitted current is too weak to measure' : `the phase signal is ${formatShare(share)} of the emitted current`}${range}.`,
     beyondRange ? 'service' : 'neutral'))
   return out
 }
@@ -151,7 +152,7 @@ export function mountExplain(el: HTMLElement, store: Store): void {
   const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
     h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
   const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the estimate' })
-  el.append(h('h2', {}, 'What this means'), list, assumptions, glossary)
+  el.append(h('h2', {}, 'What this means'), list, h('details', { className: 'glossary' }, h('summary', {}, 'Model assumptions'), assumptions), glossary)
   let shown = ''
   let noted = ''
   const update = () => {

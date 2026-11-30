@@ -1,5 +1,6 @@
 // Gap × wavelength heat map of the enhancement or of the CEP-sensitive current. Wavelength runs along x, gap
 // along y (small at the bottom).
+import { MEASURABLE } from '../physics/emission'
 import { computeProxy } from '../physics/proxy'
 import { RANGES, type Design, type Scenario } from '../physics/types'
 import { sequential, SEQUENTIAL } from '../scene/colormap'
@@ -14,7 +15,7 @@ const LAMBDAS = axis(RANGES.lambda.min, 56, 20)
 // a current costs one pulse integration per cell: half the resolution on each axis
 const CURRENT_GAPS = axis(RANGES.gap.min, 29, 2)
 const CURRENT_LAMBDAS = axis(RANGES.lambda.min, 28, 40)
-const FLOOR = 1e-6 // pA, that is 1 aA: where the colour scale of the current starts
+const FLOOR = MEASURABLE // where the colour scale of the current starts
 const BELOW = [74, 74, 74] as const // grey, outside the blue ramp
 const SLICE_MS = 8 // leaves room for the last cell and the redraw within 12 ms
 
