@@ -28,12 +28,14 @@ export function niceTicks(min: number, max: number, n: number): number[] {
   return ticks
 }
 
-/** Ticks of the value axis. A short plot would keep only its zero line: finer steps until it is graduated. */
+/** At least three ticks. A short or narrow plot would keep only its zero line: finer steps until it is graduated. */
 export function valueTicks(min: number, max: number, n: number): number[] {
   let ticks = niceTicks(min, max, n)
   while (ticks.length < 3 && n < 20) ticks = niceTicks(min, max, ++n)
   return ticks
 }
+
+export const axisTicks = (axis: Axis, n: number) => valueTicks(axis.min, axis.max, n).filter((v) => !axis.integer || Number.isInteger(v))
 
 export function readout(spec: PlotSpec, x: number): { name: string; value: number }[] {
   return spec.series.flatMap(({ name, points }) => {
@@ -104,7 +106,7 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
     if (value !== above) text(value, left - 6, py(t) + 4, 'var(--text-2)', 'right') // "below 1 aA" is not repeated
     above = value
   }
-  for (const t of niceTicks(spec.x.min, spec.x.max, Math.max(2, Math.round(w / 90))).filter((v) => !spec.x.integer || Number.isInteger(v))) {
+  for (const t of axisTicks(spec.x, Math.max(2, Math.round(w / 90)))) {
     line(px(t), top, px(t), top + h, 'var(--line)')
     text(show(spec.x, t), px(t), top + h + 14, 'var(--text-2)', 'center')
   }

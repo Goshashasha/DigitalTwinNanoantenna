@@ -4,7 +4,7 @@ import { literature, spec as cep } from '../src/charts/cep'
 import { dialText } from '../src/charts/dial'
 import { spec as history, timeline } from '../src/charts/history'
 import { spec as live } from '../src/charts/live'
-import { format, niceTicks, readout, valueTicks, type PlotSpec } from '../src/charts/plot'
+import { axisTicks, format, niceTicks, readout, valueTicks, type PlotSpec } from '../src/charts/plot'
 import { spec as pulse } from '../src/charts/pulse'
 import { spec as spectrum } from '../src/charts/spectrum'
 import { computeProxy } from '../src/physics/proxy'
@@ -200,6 +200,12 @@ test('niceTicks', () => {
     expect(new Set(ticks).size).toBe(ticks.length)
     expect(ticks.every(Number.isFinite)).toBe(true)
   }
+})
+
+test('a narrow phase axis is still graduated on both sides, an integer axis keeps whole numbers', () => {
+  const phase = cep(open().get()).x
+  expect(axisTicks(phase, 3)).toEqual([-100, 0, 100])
+  expect(axisTicks({ label: 'n', unit: '', min: 1, max: 2, integer: true }, 2)).toEqual([1, 2])
 })
 
 test('a short value axis is still graduated away from zero', () => {
