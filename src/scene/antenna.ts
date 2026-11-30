@@ -5,8 +5,9 @@ import {
   PlaneGeometry, Scene, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { RANGES, type FieldLayer, type Metal, type PhysicsResult } from '../physics/types'
-import { activeResult, type AppState, type Store } from '../state'
+import { REFINED } from '../physics/simulated'
+import { RANGES, type FieldLayer, type FieldMap, type Metal, type PhysicsResult, type Provenance } from '../physics/types'
+import { activeResult, refine, type AppState, type Store } from '../state'
 import { h, PROVENANCE, setText } from '../ui/dom'
 import { compress, diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
@@ -40,9 +41,59 @@ export function sceneSummary(s: AppState): string {
   const shown =
     s.view.kind === 'shape' ? 'Shape view.'
     : s.view.kind === 'charges' ? `Charges at ${t}: left tip ${local >= 0 ? 'positive' : 'negative'}, right tip ${local >= 0 ? 'negative' : 'positive'}.`
-    : `${LAYERS.find(([id]) => id === s.view.layer)![1]} field${s.view.layer === 'enhancement' ? '' : ` at ${t}`}, ${PROVENANCE[r.provenance.field].toLowerCase()}, peak enhancement ${r.enhancement.toFixed(1)}×.`
+    : `${LAYERS.find(([id]) => id === s.view.layer)![1]} field${s.view.layer === 'enhancement' ? '' : ` at ${t}`}, ${PROVENANCE[r.provenance.field].replace(/^./, (c) => c.toLowerCase())}, peak enhancement ${r.enhancement.toFixed(1)}×.`
   const subject = s.mode === 'experimental' ? 'Model, not measured. Registered geometry' : 'Virtual design'
   return `${subject}: two ${material} triangles, ${gap.toFixed(1)} nm gap, ${length} nm long, ${radius.toFixed(1)} nm tip radius, ${thickness} nm thick, on a waveguide. ${shown}`
+}
+
+export interface SimPanel {
+  provenance: Provenance
+  progress: number | null // 0..1 while a run is in progress
+  reason: string | null // why the design on screen has no simulation
+  refine: 'none' | 'ready' | 'busy'
+  refined: string | null
+}
+
+/** What the view says about the simulation of the design on screen. */
+export function simPanel(s: AppState): SimPanel {
+  const { status, progress, reason, dx, draftEnhancement: draft } = s.sim
+  const r = activeResult(s)
+  const running = status === 'running'
+  const percent = () => (draft! > 0 ? (100 * Math.abs(r.enhancement - draft!)) / draft! : 0)
+  return {
+    provenance: r.provenance.field,
+    progress: running ? progress : null,
+    reason: status === 'unavailable' || status === 'failed' ? reason ?? null : null,
+    refine: running && draft !== null ? 'busy' : status === 'done' && dx !== null && dx > REFINED ? 'ready' : 'none',
+    refined: status === 'done' && dx === REFINED && draft !== null
+      ? `Refined: ${r.enhancement.toFixed(2)}× (draft ${draft.toFixed(2)}×, ${percent().toFixed(1)} % difference)` : null,
+  }
+}
+
+/** Badge, progress, reason and Refine, over a corner of the view. It works without WebGL too. */
+function simOverlay(store: Store): HTMLElement {
+  const badge = h('span', { className: 'badge' })
+  const text = h('span', { role: 'status' }) // announced once, not at every step of the bar
+  const bar = h('progress', { max: 1, 'aria-label': 'Simulation progress' }) as HTMLProgressElement
+  const refined = h('span', { className: 'sim-refined', role: 'status', tabIndex: -1 })
+  const button = h('button', { type: 'button', 'data-tour': 'refine', onclick: () => refine(store) }, 'Refine')
+  const el = h('div', { className: 'overlay sim' }, badge, text, bar, button, refined)
+  const update = () => {
+    const p = simPanel(store.get())
+    badge.dataset.provenance = p.provenance
+    setText(badge, PROVENANCE[p.provenance])
+    setText(text, p.progress !== null ? 'Simulating…' : p.reason ?? '')
+    bar.hidden = p.progress === null
+    if (p.progress !== null) bar.value = p.progress
+    const held = document.activeElement === button
+    button.hidden = p.refine === 'none'
+    button.setAttribute('aria-disabled', String(p.refine === 'busy'))
+    setText(refined, p.refined ?? '')
+    if (held && button.hidden) refined.focus() // the button that had the focus is gone
+  }
+  store.subscribe(update)
+  update()
+  return el
 }
 
 export interface SceneControl { focusStop(i: 0 | 1 | 2 | 3, animate: boolean): void; leaveIntro(): void }
@@ -92,6 +143,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     setText(play, s.playing ? 'Pause' : 'Play')
     play.setAttribute('aria-disabled', String(timeless(s)))
     time.disabled = timeless(s)
+    time.step = String(activeResult(s).provenance.field === 'simulated' ? 0.5 : step) // one recorded frame per half femtosecond
     time.value = String(s.timeFs)
     setText(clock, `${s.timeFs.toFixed(1)} fs`)
     setText(frozen, timeless(s) ? 'Enhancement does not depend on time' : '')
@@ -100,8 +152,10 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   store.subscribe(updateBar)
   updateBar()
 
+  const simulation = simOverlay(store)
+  viewport.append(simulation)
   const unavailable = () => {
-    viewport.replaceChildren(h('p', { className: 'unavailable' }, UNAVAILABLE))
+    viewport.replaceChildren(h('p', { className: 'unavailable' }, UNAVAILABLE), simulation)
     for (const { button } of cameras) button.setAttribute('aria-disabled', 'true')
   }
   const canvas = h('canvas', { tabIndex: 0, role: 'img' }) as HTMLCanvasElement
@@ -131,15 +185,29 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const triangles = ([1, -1] as const).map((side) => ({ side, mesh: new Mesh(new BufferGeometry(), metal), lines: new LineSegments(new BufferGeometry(), edge) }))
   for (const t of triangles) scene.add(t.mesh, t.lines)
 
-  // field plane at mid-thickness
-  const { nx, ny, width: fieldWidth, height: fieldHeight } = activeResult(store.get()).field
-  const values = new Float32Array(nx * ny)
-  const texels = new Uint8Array(nx * ny * 4)
-  const texture = new DataTexture(texels, nx, ny)
-  texture.colorSpace = SRGBColorSpace
-  texture.magFilter = texture.minFilter = LinearFilter
-  const plane = new Mesh(new PlaneGeometry(fieldWidth, fieldHeight), new MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false }))
+  // field plane at mid-thickness, sized for the map it shows: an estimate and each simulation have their own grid
+  let values = new Float32Array(0)
+  let texels = new Uint8Array(0)
+  let texture: DataTexture | undefined
+  let sizedFor = ''
+  const plane = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true, toneMapped: false }))
   scene.add(plane)
+  const fit = ({ nx, ny, width, height }: FieldMap) => {
+    const next = `${nx}|${ny}|${width}|${height}`
+    if (next === sizedFor) return
+    sizedFor = next
+    values = new Float32Array(nx * ny)
+    texels = new Uint8Array(nx * ny * 4)
+    texture?.dispose()
+    texture = new DataTexture(texels, nx, ny)
+    texture.colorSpace = SRGBColorSpace
+    texture.magFilter = texture.minFilter = LinearFilter
+    plane.geometry.dispose()
+    plane.geometry = new PlaneGeometry(width, height)
+    plane.material.map = texture
+    plane.material.needsUpdate = true
+    canvas.dataset.field = next // read by the browser tests
+  }
   const signedScale = Array.from({ length: 256 }, (_, i) => diverging(i / 127.5 - 1))
   const plainScale = Array.from({ length: 256 }, (_, i) => sequential(i / 255))
 
@@ -164,7 +232,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const status = h('p', { className: 'overlay scene-status' })
   const legend = h('div', { className: 'overlay legend' })
   const note = h('p', { className: 'overlay scene-note' })
-  viewport.append(canvas, labels, status, legend, note)
+  viewport.append(canvas, labels, status, legend, note, simulation) // after the canvas: Refine takes the clicks
   const anchors = new Map<HTMLElement, Vector3>()
 
   // cameras: perspective and gap share the first, top is orthographic and measures
@@ -298,16 +366,18 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     plane.visible = s.view.kind === 'field'
     if (plane.visible && (!painted || painted[0] !== r || painted[1] !== s.view.layer || (s.view.layer !== 'enhancement' && painted[2] !== s.timeFs))) {
       painted = [r, s.view.layer, s.timeFs]
+      fit(r.field)
       r.field.sample(s.view.layer, s.timeFs, values)
       const top = r.field.max[s.view.layer]
       const signed = s.view.layer !== 'enhancement'
+      // an enhancement scale runs from 1: below it, or with no peak above it, there is nothing to colour
       for (let k = 0; k < values.length; k++) {
-        const strength = compress(signed ? values[k]! / (top || 1) : (values[k]! - 1) / (top - 1 || 1))
+        const strength = compress(signed ? values[k]! / (top || 1) : top > 1 ? Math.max(0, values[k]! - 1) / (top - 1) : 0)
         const unit = signed ? (strength + 1) / 2 : strength
         const [red, green, blue] = (signed ? signedScale : plainScale)[Math.round(Math.min(1, Math.max(0, unit)) * 255)]!
         texels[4 * k] = red; texels[4 * k + 1] = green; texels[4 * k + 2] = blue; texels[4 * k + 3] = 60 + Math.round(195 * Math.min(1, 1.6 * Math.abs(strength)))
       }
-      texture.needsUpdate = true
+      texture!.needsUpdate = true
     }
 
     if (peaks?.of !== r) {
@@ -343,7 +413,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     setText(note, crossing ? ELECTRONS : '')
     note.hidden = !crossing
     legend.hidden = s.view.kind === 'shape'
-    const key = `${s.view.kind}|${s.view.layer}|${r.field.max[s.view.layer]}`
+    const key = `${s.view.kind}|${s.view.layer}|${r.field.max[s.view.layer]}|${r.provenance.field}`
     if (key !== described) { described = key; legend.replaceChildren(...legendFor(s, r)) }
     canvas.setAttribute('aria-label', `${sceneSummary(s)} Arrow keys orbit, plus and minus zoom, double-click resets.`)
     render()
@@ -422,7 +492,7 @@ function legendFor(s: AppState, r: PhysicsResult): HTMLElement[] {
   if (s.view.kind === 'charges')
     return [h('strong', {}, 'Surface charge'), h('span', {}, '+ and − follow the sign of the local field'), badge]
   const signed = s.view.layer !== 'enhancement'
-  const top = r.field.max[s.view.layer]
+  const top = signed ? r.field.max[s.view.layer] : Math.max(1, r.field.max[s.view.layer])
   const bar = h('span', { className: 'ramp' })
   bar.style.background = gradient(signed ? DIVERGING : SEQUENTIAL)
   // on a square-root scale, half of the bar is a quarter of the peak

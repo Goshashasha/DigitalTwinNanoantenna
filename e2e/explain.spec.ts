@@ -1,7 +1,7 @@
-import { expect, mode, tabTo, test } from './app'
+import { expect, holdSimulation, mode, tabTo, test } from './app'
 
 test('a term opens its definition on hover and focus, beside the word, and Escape closes it', async ({ page }) => {
-  const term = page.locator('.sentences [data-term="resonance"]')
+  const term = page.locator('.sentences [data-term="gap"]')
   const popover = page.locator('#term-popover')
   await term.hover()
   await expect(popover).toBeVisible()
@@ -30,6 +30,7 @@ test('every term is reachable by keyboard from the All terms list', async ({ pag
 })
 
 test('the explanation follows the state', async ({ page }) => {
+  await holdSimulation(page)
   await expect(page.locator('.sentences')).toContainText('tuned')
   await mode(page, 'Experimental')
   await expect(page.locator('.sentences')).toContainText('Connect antenna')

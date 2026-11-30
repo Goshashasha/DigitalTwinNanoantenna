@@ -42,7 +42,7 @@ export const GLOSSARY: Term[] = [
   term('digital-twin', 'digital twin', 'A model linked to one physical object, updated by its measurements and used to decide how to act on it.',
     'In Experimental mode the loop is closed, here with mock hardware.'),
   term('fdtd', 'FDTD', 'Finite-difference time-domain: solving the Maxwell equations step by step in time on a grid.',
-    'It can compute the field around a metal nanostructure; the fields shown here are estimates, not FDTD.', FDTD),
+    'The field around the antenna is computed with it here, in 2D and unvalidated; a quick estimate is shown until it is ready and for gaps under 5 nm.', FDTD),
   term('fowler-nordheim', 'Fowler-Nordheim', 'A law for the current of electrons that tunnel out of a metal under a strong electric field.',
     'The twin integrates it over the local field of the pulse to estimate the current, without image-charge or space-charge corrections.', FORBES),
 ]

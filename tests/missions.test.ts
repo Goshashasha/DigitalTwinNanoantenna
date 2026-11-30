@@ -1,12 +1,24 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { advance, leaveMission, MISSIONS, startMission } from '../src/onboarding/missions'
 import { DEFAULT_DESIGN, DEFAULT_SCENARIO } from '../src/physics/types'
-import { createStore, registerDesign, selectAsset, setMode, type Store } from '../src/state'
+import type { Runner } from '../src/sim/jobs'
+import { activeResult, createStore, registerDesign, selectAsset, setMode, simulate, type Store } from '../src/state'
 import { loadPrefs, loadRecords } from '../src/storage/records'
 import type { Action } from '../src/twin/session'
+import { heldRunner } from './runner'
 import { memoryStorage } from './storage'
 
 const open = (st = memoryStorage()) => createStore(st, () => 'now')
+/** No simulation possible: it ends as failed and the missions go on with the estimate. */
+const failing: Runner = { start: () => { throw new Error('no worker') } }
+afterEach(() => void vi.useRealTimers())
+/** A store whose simulations fail at once, and the 400 ms that separate a release from its run. */
+function withoutSimulation() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = createStore(memoryStorage(), () => 'now', failing)
+  const settle = () => { simulate(store); vi.advanceTimersByTime(400) }
+  return { store, settle }
+}
 const act = (store: Store, ...actions: Action[]) => actions.forEach((a) => store.dispatch(a))
 const tick: Action = { type: 'tick' }
 /** Applies at most one step, as the panel does, and returns the step reached. */
@@ -26,17 +38,18 @@ test('the three missions of spec 5.9', () => {
 })
 
 test('tune starts from its own state, and each step completes on its state and not before', () => {
-  const store = open()
+  const { store, settle } = withoutSimulation()
   design(store, { gap: 33 }); store.set({ pinned: { design: DEFAULT_DESIGN, scenario: DEFAULT_SCENARIO }, scenario: { wear: 80, pulses: 9 } })
   setMode(store, 'experimental')
   startMission(store, 'tune')
   const s = store.get()
-  expect(s.mode).toBe('modeling'); expect(s.design).toEqual({ ...DEFAULT_DESIGN, gap: 20, length: 160 })
+  expect(s.mode).toBe('modeling'); expect(s.design).toEqual({ ...DEFAULT_DESIGN, gap: 20, length: 300 })
   expect(s.scenario.wear).toBe(0); expect(s.view.kind).toBe('shape'); expect(s.pinned).toBeNull(); expect(s.chart.modeling).not.toBe('spectrum')
   waits(store)
   store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
-  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } }); waits(store)
-  design(store, { length: 212 }); reaches(store, 2)
+  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } }); settle(); waits(store) // detuned at 300 nm
+  design(store, { length: 212 }); waits(store) // tuned, but its simulation has not ended
+  settle(); expect(store.get().sim.status).toBe('failed'); reaches(store, 2)
   design(store, { gap: 9 }); waits(store)
   design(store, { gap: 8 }); reaches(store, 3)
   store.set({ pinned: { design: store.get().design, scenario: store.get().scenario } }); reaches(store, 4)
@@ -51,10 +64,36 @@ test('tune starts from its own state, and each step completes on its state and n
 })
 
 test('advance moves one step at a time', () => {
-  const store = open(); startMission(store, 'tune')
+  const { store, settle } = withoutSimulation(); startMission(store, 'tune')
   store.set({ view: { ...store.get().view, kind: 'field' }, chart: { ...store.get().chart, modeling: 'spectrum' } })
   design(store, { length: 224, gap: 8 }) // resonance 1175 nm for the 1177 nm laser
+  settle()
   expect(move(store)).toBe(1); expect(move(store)).toBe(2); expect(move(store)).toBe(3); expect(move(store)).toBe(3)
+})
+
+test('tune: the estimate does not complete the tuning step while the simulation runs', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { runner, runs } = heldRunner()
+  const store = createStore(memoryStorage(), () => 'now', runner)
+  startMission(store, 'tune')
+  store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
+  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } })
+  design(store, { length: 224 })
+  const r = activeResult(store.get())
+  expect(r.provenance.spectrum).toBe('estimated'); expect(r.spectrum(1177)).toBeGreaterThan(0.95 * r.spectrum(r.resonance))
+  waits(store) // idle
+  simulate(store); vi.advanceTimersByTime(400)
+  expect(runs).toHaveLength(3); expect(store.get().sim.status).toBe('running'); waits(store)
+})
+
+test('tune: a gap under the mesh limit completes the tuning step with the estimate', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const store = createStore(memoryStorage(), () => 'now', heldRunner().runner)
+  startMission(store, 'tune')
+  store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
+  store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } })
+  design(store, { length: 224, gap: 4 }); expect(store.get().sim.status).toBe('unavailable')
+  expect(move(store)).toBe(2) // the 4 nm gap then also completes the next step
 })
 
 test('drift: ready, running, a drift inside tolerance watched for 2 ticks, then a correction', () => {

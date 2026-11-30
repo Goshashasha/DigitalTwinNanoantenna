@@ -52,10 +52,17 @@ type Panel = (store: Store, step: StepId, add: Add) => HTMLElement[]
 const note = (text: string) => h('p', { className: 'note' }, ...richText(text))
 
 /** A computed value, with its provenance badge. */
-function result(provenance: Provenance, label: string, value: () => string): View {
+function result(provenance: () => Provenance, label: string, value: () => string): View {
   const view = readLine(label, value)
-  view.el.append(h('span', { className: 'badge', 'data-provenance': provenance }, PROVENANCE[provenance]))
-  return view
+  const badge = h('span', { className: 'badge' })
+  view.el.append(badge)
+  const update = () => {
+    view.update()
+    badge.dataset.provenance = provenance()
+    setText(badge, PROVENANCE[provenance()])
+  }
+  update()
+  return { el: view.el, update }
 }
 
 const modeling: Panel = (store, step, add) => {
@@ -63,7 +70,8 @@ const modeling: Panel = (store, step, add) => {
     add(numberField(k, () => store.get().design[k], (v) => store.set({ design: { ...store.get().design, [k]: v } })))
   const scenario = (k: keyof Scenario) =>
     add(numberField(k, () => store.get().scenario[k], (v) => store.set({ scenario: { ...store.get().scenario, [k]: v } })))
-  const read = (label: string, value: (s: AppState) => string) => add(result('estimated', label, () => value(store.get())))
+  const read = (label: string, value: (s: AppState) => string, provenance: () => Provenance = () => 'estimated') =>
+    add(result(provenance, label, () => value(store.get())))
 
   switch (step) {
     case 'laser':
@@ -71,7 +79,7 @@ const modeling: Panel = (store, step, add) => {
         disclosure(store, 'modeling-laser', 'More settings', design('energy'), design('pol'), design('rep'))]
     case 'antenna':
       return [design('gap'), design('length'), add(metalSelect(store)),
-        disclosure(store, 'modeling-antenna', 'More settings', design('radius'), design('thickness')),
+        disclosure(store, 'modeling-antenna', 'More settings', design('radius'), design('thickness'), design('index'), note('Mean of air and glass by default')),
         h('h3', {}, 'Ageing scenario'), scenario('wear'),
         note('Wear is a hypothetical input. The pulse count never drives it.'),
         disclosure(store, 'modeling-ageing', 'More settings', scenario('pulses'),
@@ -80,7 +88,7 @@ const modeling: Panel = (store, step, add) => {
       return [note('The antenna turns the optical waveform into a current that depends on the carrier-envelope phase (CEP). Values are estimates from a Fowler-Nordheim law.'),
         read('Response amplitude', (s) => formatCurrent(activeResult(s).emissionSummary.cepAmplitude)),
         read('Response at the selected CEP', (s) => formatCurrent(activeResult(s).cepResponse(s.design.cep))),
-        read('Local field at the pulse centre', (s) => `${activeResult(s).localWaveform(0).toFixed(1)} V/nm`)]
+        read('Local field at the pulse centre', (s) => `${activeResult(s).localWaveform(0).toFixed(1)} V/nm`, () => activeResult(store.get()).provenance.field)]
     default:
       return [note(step === 'twin'
         ? 'The twin model compares a physical antenna with its prediction. Modeling has no physical antenna, so this step is inactive.'
@@ -94,7 +102,7 @@ const experimental: Panel = (store, step, add) => {
   const control = (k: keyof Controls) =>
     add(numberField(k, () => record().controls[k], (v) => store.dispatch({ type: 'controls', patch: { [k]: v } }), true))
   const read = (label: string, value: (s: AppState) => string) => add(readLine(label, () => value(store.get())))
-  const mock = (label: string, value: (s: AppState) => string) => add(result('mock-measured', label, () => value(store.get())))
+  const mock = (label: string, value: (s: AppState) => string) => add(result(() => 'mock-measured', label, () => value(store.get())))
   switch (step) {
     case 'laser': {
       const settings = (['lambda', 'duration', 'energy', 'cep', 'pol', 'rep'] as const).map((k) =>
@@ -115,7 +123,7 @@ const experimental: Panel = (store, step, add) => {
     case 'current': {
       const amplitude = (sensitivity: number, s: AppState) => formatCurrent((activeResult(s).emissionSummary.cepAmplitude * sensitivity) / 100)
       return [note('Synthetic current. No instrument is connected.'),
-        add(result('estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
+        add(result(() => 'estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
         mock('Measured amplitude (mock)', (s) => (residualPct(activeResult(s), s.session) === null ? '—' : amplitude(s.session.record.sensitivity, s))),
         mock('Difference, RMS over predicted', (s) => {
           const residual = residualPct(activeResult(s), s.session)

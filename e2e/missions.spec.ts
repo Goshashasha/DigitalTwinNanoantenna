@@ -58,7 +58,10 @@ test('Tune the antenna, by keyboard, with reduced motion', async ({ page }) => {
   await press(page, page.locator('[data-tour="view-field"]'))
   await onStep(page, 2, 7, 'length')
   await chart(page, 'Spectrum')
-  await type(page, 'length', '212')
+  await type(page, 'length', '140')
+  await page.keyboard.press('Enter') // the control is let go: the simulation of this antenna starts
+  // only a simulation that has ended completes the step
+  await expect(page.locator('.sim .badge')).toHaveText('Simulated, 2D, unvalidated', { timeout: 60000 })
   await onStep(page, 3, 7, 'gap')
   await type(page, 'gap', '8')
   await onStep(page, 4, 7, 'compare')

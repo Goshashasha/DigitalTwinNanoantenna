@@ -9,6 +9,8 @@ export interface Mission { id: MissionProgress['id']; title: string; goal: strin
 const step = (target: string, text: string, done: MissionStep['done']): MissionStep => ({ target, text, done })
 const status = (s: AppState) => s.session.status
 const worn = (s: AppState) => degradation(s.session) >= s.session.record.controls.warn
+const SETTLED: AppState['sim']['status'][] = ['done', 'unavailable', 'failed']
+const tuned = (s: AppState) => { const r = activeResult(s); return r.spectrum(s.design.lambda) >= 0.95 * r.spectrum(r.resonance) }
 
 const connect = step('primary', 'Connect the antenna with the main button, bottom left.', (s) => status(s) === 'ready')
 const start = step('primary', 'Start the experiment with the same button.', (s) => status(s) === 'running')
@@ -19,8 +21,9 @@ export const MISSIONS: Mission[] = [
     goal: 'Make a design that responds strongly to the laser, then see what wear costs.',
     steps: [
       step('view-field', 'Show the field: choose Field above the 3D view.', (s) => s.view.kind === 'field'),
-      step('length', 'Open the Spectrum chart. In the Antenna step, change the length until the resonance is within 20 nm of the laser wavelength.',
-        (s) => s.chart.modeling === 'spectrum' && Math.abs(activeResult(s).resonance - s.design.lambda) <= 20),
+      step('length', 'Open the Spectrum chart. In the Antenna step, change the length until the laser reaches 95 % of the best response of the antenna.',
+        // the estimate shown while a simulation is awaited or running does not count
+        (s) => s.chart.modeling === 'spectrum' && SETTLED.includes(s.sim.status) && tuned(s)),
       step('gap', 'Narrow the gap to 8 nm or less.', (s) => activeResult(s).effectiveGap <= 8),
       step('compare', 'Press Compare to pin this design as the reference.', (s) => s.pinned !== null),
       step('wear', 'Apply wear: set Wear to 60% or more, in the Ageing scenario of the Antenna step.', (s) => s.scenario.wear >= 60),
@@ -73,7 +76,7 @@ export function startMission(st: Store, id: Mission['id']): void {
   if (id === 'tune') {
     const s = st.get()
     st.set({
-      design: { ...DEFAULT_DESIGN, gap: 20, length: 160 }, scenario: { ...DEFAULT_SCENARIO, wear: 0 }, pinned: null,
+      design: { ...DEFAULT_DESIGN, gap: 20, length: 300 }, scenario: { ...DEFAULT_SCENARIO, wear: 0 }, pinned: null,
       view: { ...s.view, kind: 'shape' }, chart: { ...s.chart, modeling: 'pulse' }, selected: { ...s.selected, modeling: 'antenna' },
     })
   } else {

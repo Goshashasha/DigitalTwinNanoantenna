@@ -1,5 +1,5 @@
 // One small line-chart drawer shared by every chart. Specs are plain data; colours are CSS tokens.
-import type { Provenance } from '../physics/types'
+import type { PhysicsResult, Provenance } from '../physics/types'
 import { PROVENANCE } from '../ui/dom'
 import { formatNumber } from '../ui/format'
 
@@ -48,6 +48,10 @@ export function readout(spec: PlotSpec, x: number): { name: string; value: numbe
     return []
   })
 }
+
+/** The name of the pinned series. One of another provenance than the design says so: they are not to be compared. */
+export const referenceName = (name: string, design: PhysicsResult, pinned: PhysicsResult, of = '') =>
+  pinned.provenance.field === design.provenance.field ? name : `${name}, ${pinned.provenance.field}${of}`
 
 /** Data x under a horizontal pixel position of a canvas of this width. */
 export const dataX = (spec: PlotSpec, width: number, px: number) =>

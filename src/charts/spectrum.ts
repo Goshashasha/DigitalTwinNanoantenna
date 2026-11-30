@@ -1,6 +1,6 @@
 import { RANGES, type PhysicsResult } from '../physics/types'
 import { activeResult, pinnedResult, type AppState } from '../state'
-import type { PlotSpec, Series } from './plot'
+import { referenceName, type PlotSpec, type Series } from './plot'
 
 const { min, max } = RANGES.lambda
 const points = (r: PhysicsResult) =>
@@ -13,7 +13,7 @@ export function spec(s: AppState): PlotSpec {
   const r = activeResult(s)
   const pinned = pinnedResult(s)
   const series: Series[] = [{ name: 'Enhancement', color: 'var(--predicted)', dash: true, points: points(r) }]
-  if (pinned) series.push({ name: 'Reference', color: 'var(--predicted)', dash: true, faint: true, points: points(pinned) })
+  if (pinned) series.push({ name: referenceName('Reference', r, pinned), color: 'var(--predicted)', dash: true, faint: true, points: points(pinned) })
   const high = Math.max(30, 1.1 * Math.max(...series.flatMap((v) => v.points.map(([, y]) => y))))
   const { lambda, duration } = s.design
   const width = bandwidth(lambda, duration)

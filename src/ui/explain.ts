@@ -2,7 +2,7 @@
 import { residualPct } from '../adapters/mock'
 import { MEASURABLE } from '../physics/emission'
 import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
-import { activeResult, type AppState, type Store } from '../state'
+import { activeResult, estimateResult, type AppState, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
 import { formatShare } from './format'
@@ -69,15 +69,17 @@ function modeling(s: AppState): Sentence[] {
   const out: Sentence[] = []
   if (pol > 60)
     out.push(say(`Polarization is ${pol}°: the field is far from the antenna axis, so the field enhancement is only ${r.enhancement.toFixed(1)}×.`, 'service'))
-  const offset = Math.abs(r.resonance - lambda)
-  out.push(offset > 50
-    ? say(`The resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm away from the laser wavelength (${lambda} nm): the antenna is detuned and the field enhancement is ${r.enhancement.toFixed(1)}×.`)
-    : say(`The antenna is tuned: its resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm from the laser wavelength, with a field enhancement of ${r.enhancement.toFixed(1)}×.`))
+  const best = r.spectrum(r.resonance)
+  if (best > 0) { // no response at all, nothing to compare the laser with
+    const share = r.spectrum(lambda) / best
+    out.push(say(`The laser is at ${Math.floor(100 * share + 1e-9)} % of this antenna's best response, which is at ${r.resonance.toFixed(0)} nm.${share >= 0.95 ? ' The antenna is tuned.' : ''}`))
+  }
   if (wear > 0) {
     // the wear sentence names the new gap, so it stands in for the gap sentence
     out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
-    const unworn = activeResult({ ...s, scenario: { ...s.scenario, wear: 0 } })
-    if (r.emissionSummary.cepAmplitude >= MEASURABLE && r.emissionSummary.cepAmplitude > unworn.emissionSummary.cepAmplitude)
+    // two estimates: an estimate and a simulation are never compared
+    const worn = estimateResult(s.design, wear).emissionSummary.cepAmplitude
+    if (worn >= MEASURABLE && worn > estimateResult(s.design, 0).emissionSummary.cepAmplitude)
       out.push(say('At this setting wear raises the phase signal. It depends on how the half-cycles balance, as Yang 2020 also cautions.'))
   } else if (r.effectiveGap < 10)
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is narrow, which concentrates the field strongly.`))
@@ -151,7 +153,7 @@ export function mountExplain(el: HTMLElement, store: Store): void {
   const list = h('div', { className: 'sentences', 'aria-live': 'polite' })
   const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
     h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
-  const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the estimate' })
+  const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the model' })
   el.append(h('h2', {}, 'What this means'), list, h('details', { className: 'glossary' }, h('summary', {}, 'Model assumptions'), assumptions), glossary)
   let shown = ''
   let noted = ''

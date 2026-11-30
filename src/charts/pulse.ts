@@ -1,7 +1,7 @@
 import type { PhysicsResult } from '../physics/types'
 import { activeResult, pinnedResult, type AppState } from '../state'
 import { formatNumber } from '../ui/format'
-import type { PlotSpec, Series } from './plot'
+import { referenceName, type PlotSpec, type Series } from './plot'
 
 const TIMES = Array.from({ length: 301 }, (_, i) => (i - 150) / 10)
 const sample = (fn: (t: number) => number): [number, number][] => TIMES.map((t) => [t, fn(t)])
@@ -22,8 +22,8 @@ export function spec(s: AppState): [PlotSpec, PlotSpec] {
     { name: 'Reverse direction', color: 'var(--text)', dash: true, points: sample((t) => -r.emission(t).reverse) },
   ]
   if (pinned) {
-    waves.push({ name: 'Reference local', color: 'var(--predicted)', dash: true, faint: true, points: sample(pinned.localWaveform) })
-    emission.push({ name: 'Reference', color: 'var(--text-2)', dash: true, faint: true, points: sample(signed(pinned)) })
+    waves.push({ name: referenceName('Reference local', r, pinned), color: 'var(--predicted)', dash: true, faint: true, points: sample(pinned.localWaveform) })
+    emission.push({ name: referenceName('Reference', r, pinned, ' field'), color: 'var(--text-2)', dash: true, faint: true, points: sample(signed(pinned)) })
   }
   // emission spans many decades: both axes follow the data, without a floor
   const high = headroom(waves), emitted = headroom(emission)

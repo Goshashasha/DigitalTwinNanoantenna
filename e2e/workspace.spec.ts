@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, mode, numberInput, primary, recordPrimary, step, tabTo, test } from './app'
+import { expect, holdSimulation, mode, numberInput, primary, recordPrimary, step, tabTo, test } from './app'
 
 async function startExperiment(page: Page) {
   await mode(page, 'Experimental')
@@ -101,6 +101,7 @@ const settings: [mode: 'Modeling' | 'Experimental', step: string, targets: strin
 ]
 
 test('every setting of spec table 5.3 is reachable in at most two clicks after choosing a mode', async ({ page }) => {
+  await holdSimulation(page) // some thirty reloads: none of them needs to compute
   for (const [name, id, targets] of settings) {
     for (const target of targets) {
       await page.evaluate(() => localStorage.setItem('phz-prefs-v1', JSON.stringify({ introSeen: true })))
@@ -229,6 +230,7 @@ test('digits align in columns', async ({ page }) => {
 })
 
 test('every computed value in the settings carries its provenance', async ({ page }) => {
+  await holdSimulation(page)
   const badges = (label: string) => page.locator('.settings .line', { hasText: label }).locator('.badge')
   await step(page, 'current').click()
   for (const label of ['Response amplitude', 'Response at the selected CEP', 'Local field at the pulse centre'])

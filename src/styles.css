@@ -116,7 +116,7 @@ summary { padding: 4px 0; font-weight: 700; }
 .line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line > :nth-child(2) { justify-self: end; }
 .line .value { text-align: right; }
-.line .badge { grid-column: 2; justify-self: end; }
+.line .badge { grid-column: 1 / -1; justify-self: end; }
 .history { padding-left: 18px; }
 
 .center { display: grid; grid-template-rows: minmax(280px, 1.15fr) minmax(240px, 1fr); gap: 3px; min-width: 0; min-height: 0; }
@@ -130,6 +130,9 @@ summary { padding: 4px 0; font-weight: 700; }
 .badge { display: inline-block; white-space: nowrap; border: 1px solid var(--edge); padding: 0 4px; color: var(--text-2); }
 .badge[data-provenance='mock-measured'] { border-color: var(--measured); }
 .badge[data-provenance='estimated'] { border-color: var(--predicted); border-style: dashed; }
+.badge[data-provenance='simulated'] { border-color: var(--predicted); }
+/* the long name of a simulation wraps where a column is narrow */
+.metrics .badge[data-provenance='simulated'] { white-space: normal; }
 .log { list-style: none; padding: 0; overflow-wrap: anywhere; }
 .log li { padding: 4px 0; border-bottom: 1px solid var(--line); }
 .log time { color: var(--text-2); }
@@ -150,7 +153,7 @@ summary { padding: 4px 0; font-weight: 700; }
 
 /* introduction: the 3D view takes the whole window, the rest of the page is inert */
 #app[data-intro] .scene { position: fixed; inset: 0; z-index: 20; background: #17191c; }
-#app[data-intro] :is(.scene-bar, .timeline-bar, .labels, .legend, .scene-status, .scene-note) { display: none; }
+#app[data-intro] :is(.scene-bar, .timeline-bar, .labels, .legend, .scene-status, .scene-note, .sim) { display: none; }
 .intro { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(620px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--edge); padding: 16px 20px; }
 .intro.alone { box-shadow: 0 0 0 100vmax var(--bg); top: 50%; bottom: auto; transform: translate(-50%, -50%); }
 .intro h2 { font-size: 18px; border: 0; margin: 0 0 4px; }
@@ -191,6 +194,15 @@ button.term:hover { background: var(--raised); }
 .ticks { display: flex; justify-content: space-between; width: 200px; }
 .scene-note { right: 8px; bottom: 6px; background: rgb(30 30 30 / 85%); padding: 1px 6px; }
 .unavailable { display: grid; place-content: center; height: 100%; padding: 20px; text-align: center; }
+.sim { left: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; max-width: 46%; background: rgb(30 30 30 / 88%); padding: 4px 6px; pointer-events: auto; }
+.scene-status:not([hidden]) ~ .sim { top: 38px; } /* under "Model, not measured" */
+.sim span:empty { display: none; }
+.sim button { font-size: 11px; padding: 2px 10px; }
+/* thin, and drawn the same by the three browsers */
+.sim progress { appearance: none; width: 160px; height: 4px; border: 0; background: var(--line); }
+.sim progress::-webkit-progress-bar { background: var(--line); }
+.sim progress::-webkit-progress-value { background: var(--predicted); }
+.sim progress::-moz-progress-bar { background: var(--predicted); }
 .timeline-bar { display: flex; align-items: center; gap: 10px; padding: 3px 8px; border-top: 1px solid var(--line); }
 .timeline-bar button { min-width: 64px; }
 .timeline-bar input { flex: 1; min-width: 80px; }
@@ -226,7 +238,7 @@ button.term:hover { background: var(--raised); }
 .literature td:nth-of-type(1) { white-space: nowrap; } /* this design: short values, kept whole */
 .literature thead .badge { display: table; }
 .literature .note { padding-top: 4px; }
-.map-view { display: flex; flex-direction: column; }
+.map-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .map-bar { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
 .map-bar select { padding: 2px 6px; }
 /* tall enough for a line of text: the chart above must not shrink when a value appears */

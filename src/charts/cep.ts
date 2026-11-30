@@ -2,7 +2,7 @@ import { MEASURABLE } from '../physics/emission'
 import type { PhysicsResult } from '../physics/types'
 import { activeResult, pinnedResult, type AppState } from '../state'
 import { formatCurrent, formatPower } from '../ui/format'
-import type { PlotSpec, Series } from './plot'
+import { referenceName, type PlotSpec, type Series } from './plot'
 
 const curves = new WeakMap<PhysicsResult, [number, number][]>()
 
@@ -33,7 +33,7 @@ export function spec(s: AppState): PlotSpec {
   const r = activeResult(s)
   const pinned = pinnedResult(s)
   const series: Series[] = [{ name: 'Response', color: 'var(--predicted)', dash: true, points: points(r) }]
-  if (pinned) series.push({ name: 'Reference', color: 'var(--predicted)', dash: true, faint: true, points: points(pinned) })
+  if (pinned) series.push({ name: referenceName('Reference', r, pinned, ' field'), color: 'var(--predicted)', dash: true, faint: true, points: points(pinned) })
   const high = 1.15 * Math.max(...series.flatMap((v) => v.points.map(([, y]) => Math.abs(y)))) || 1
   return {
     title: 'CEP response', badge: r.provenance.current, series,

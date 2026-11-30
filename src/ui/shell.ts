@@ -11,7 +11,8 @@ export interface Slots {
   scene: HTMLElement; charts: HTMLElement; explain: HTMLElement; numbers: HTMLElement; mission: HTMLElement; log: HTMLElement
 }
 
-export interface KeyNumber { label: string; value: string; badge: Provenance; delta?: string }
+export interface KeyNumber { label: string; value: string; badge: Provenance; delta?: string; note?: string }
+const INCOMPARABLE = 'vs reference: not comparable, estimated and simulated'
 
 const signed = (difference: number, digits: number, unit: string) => {
   const rounded = Number(difference.toFixed(digits))
@@ -26,9 +27,12 @@ const signedWith = (format: (v: number) => string, difference: number) => {
 export function keyNumbers(s: AppState): KeyNumber[] {
   if (s.mode === 'modeling') {
     const r = activeResult(s)
-    const ref = pinnedResult(s)
+    const pinned = pinnedResult(s)
+    // an estimate and a simulation are never compared: no difference, only the reason
+    const ref = pinned?.provenance.field === r.provenance.field ? pinned : null
+    const note = pinned && !ref ? INCOMPARABLE : undefined
     const now = r.emissionSummary, was = ref?.emissionSummary
-    return [
+    const numbers: KeyNumber[] = [
       { label: 'Field enhancement', value: `${r.enhancement.toFixed(2)}×`, badge: r.provenance.enhancement,
         delta: ref ? signed(r.enhancement - ref.enhancement, 2, '×') : undefined },
       { label: 'Peak local field', value: `${now.peakField.toFixed(1)} V/nm`, badge: r.provenance.field,
@@ -38,6 +42,7 @@ export function keyNumbers(s: AppState): KeyNumber[] {
       { label: 'Share of total', value: now.totalCurrent < MEASURABLE ? '—' : formatShare(now.share), badge: r.provenance.current,
         delta: was && now.totalCurrent >= MEASURABLE && was.totalCurrent >= MEASURABLE ? signedWith(formatShare, now.share - was.share) : undefined },
     ]
+    return note ? numbers.map((n) => ({ ...n, note })) : numbers
   }
   const { session } = s
   const live = session.status === 'ready' || session.status === 'running'
@@ -102,7 +107,7 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
     notice.hidden = !s.notice
     numbers.replaceChildren(...keyNumbers(s).map((n) => h('div', {},
       h('dt', {}, n.label), h('dd', {}, n.value),
-      ...(n.delta ? [h('dd', { className: 'delta' }, `vs reference ${n.delta}`)] : []),
+      ...(n.delta ? [h('dd', { className: 'delta' }, `vs reference ${n.delta}`)] : n.note ? [h('dd', { className: 'delta' }, n.note)] : []),
       h('dd', { className: 'badge', 'data-provenance': n.badge }, PROVENANCE[n.badge]))))
   }
   store.subscribe(update)

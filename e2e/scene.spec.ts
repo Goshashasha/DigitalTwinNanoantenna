@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, mode, numberInput, primary, test } from './app'
+import { expect, holdSimulation, mode, numberInput, primary, test } from './app'
 
 const canvas = (page: Page) => page.locator('.viewport canvas')
 /** The canvas alone: the HTML labels over it are hidden so that they cannot make a blank canvas look drawn. */
@@ -53,6 +53,7 @@ test('changing Gap changes the image', async ({ page }) => {
 })
 
 test('moving the time line changes the Field image', async ({ page }) => {
+  await holdSimulation(page)
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Field' }).click()
   await expect(page.locator('.legend')).toContainText('Estimated')
   await expect(page.getByText('Illustration of the emission rate, not trajectories.')).toBeVisible()
@@ -72,6 +73,7 @@ test('play moves the time line and pause stops it', async ({ page }) => {
 })
 
 test('charges show both signs and Experimental says the model is not measured', async ({ page }) => {
+  await holdSimulation(page)
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Charges' }).click()
   await expect(page.locator('.label3d.sign:visible')).toHaveText(['+', '−'])
   await mode(page, 'Experimental')

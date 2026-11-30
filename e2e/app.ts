@@ -23,6 +23,14 @@ export const test = base.extend<{ seen: boolean; problems: string[] }>({
 })
 export { expect }
 
+/**
+ * Reloads with workers that never answer: the estimate stays on screen for the whole test. For checks of
+ * estimated values, which a simulation finishing in the middle would replace.
+ */
+export async function holdSimulation(page: Page) {
+  await page.addInitScript(() => { window.Worker = class { postMessage() {} terminate() {} } as unknown as typeof Worker })
+  await page.reload()
+}
 export const mode = (page: Page, name: 'Modeling' | 'Experimental') => page.getByRole('button', { name, exact: true }).click()
 export const step = (page: Page, id: string) => page.locator(`[data-tour="step-${id}"]`)
 export const primary = (page: Page) => page.locator('[data-tour="primary"]')

@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, mode, numberInput, primary, step, test } from './app'
+import { expect, holdSimulation, mode, numberInput, primary, step, test } from './app'
 
 /** Number of distinct colours in a 2D canvas, sampled. */
 const colours = (canvas: Locator) => canvas.evaluate((el) => {
@@ -74,6 +74,7 @@ test('tabs follow the arrow keys', async ({ page }) => {
 })
 
 test('Compare then Clear comparison', async ({ page }) => {
+  await holdSimulation(page)
   await page.getByRole('tab', { name: 'Spectrum' }).click()
   const canvas = page.locator(plots)
   await page.getByRole('button', { name: 'Compare' }).click()
@@ -98,6 +99,7 @@ test('dragging on the pulse chart moves the time cursor', async ({ page }) => {
 })
 
 test('CEP response shows the literature check', async ({ page }) => {
+  await holdSimulation(page)
   await page.getByRole('tab', { name: 'CEP response' }).click()
   const check = page.locator('.literature')
   await expect(check).toContainText('93.7 fA')
@@ -125,6 +127,7 @@ test('design map in current: progress, then a readout in current and a chosen ce
 })
 
 test('a 30 fs pulse says below 1 aA, in the loop, the key numbers and the map', async ({ page }) => {
+  await holdSimulation(page)
   await step(page, 'laser').click()
   await numberInput(page, 'duration').fill('30')
   await expect(step(page, 'current')).toContainText('below 1 aA')

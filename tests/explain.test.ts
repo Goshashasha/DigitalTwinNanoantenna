@@ -74,9 +74,18 @@ test('polarization above 60°', () => {
   expect(said(design({ pol: 60 }))).not.toContain('Polarization')
 })
 
-test('tuning offset in nm, or tuned', () => {
-  expect(said(design({ lambda: 1500 }))).toContain('328 nm')
-  expect(said(design({}))).toContain('tuned'); expect(said(design({}))).toContain('5 nm')
+test('tuning: the share of the best response and its wavelength, tuned from 95 %', () => {
+  const away = said(design({ lambda: 1500 }))
+  expect(away).toMatch(/The laser is at \d+ % of this antenna's best response, which is at 1172 nm\./)
+  expect(away).not.toContain('tuned')
+  expect(said(design({}))).toContain("The laser is at 99 % of this antenna's best response, which is at 1172 nm. The antenna is tuned.")
+})
+
+test('no tuning sentence where there is no response at all to compare with', () => {
+  const store = design({})
+  const none = { ...store.get().design, pol: 90 }
+  store.set({ design: none })
+  expect(said(store)).not.toMatch(/NaN|undefined/)
 })
 
 test('gap effect below 10 nm and above 30 nm', () => {

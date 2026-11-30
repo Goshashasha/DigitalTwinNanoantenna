@@ -1,6 +1,6 @@
 import { RANGES, type Provenance } from '../physics/types'
 
-export const PROVENANCE: Record<Provenance, string> = { estimated: 'Estimated', simulated: 'Simulated', 'mock-measured': 'Mock measured' }
+export const PROVENANCE: Record<Provenance, string> = { estimated: 'Estimated', simulated: 'Simulated, 2D, unvalidated', 'mock-measured': 'Mock measured' }
 
 /** Creates an element. Hyphenated keys, role and for are attributes; the rest are properties. */
 export function h(tag: string, props: object = {}, ...children: (Node | string)[]): HTMLElement {
