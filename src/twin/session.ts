@@ -31,6 +31,7 @@ export type Action =
 
 export const DEFAULT_CONTROLS: Controls = { targetCep: 0, targetCeo: 100, tolCep: 5, tolCeo: 1, warn: 15, critical: 30, interval: 20 }
 const MAX_EVENTS = 100
+const MAX_HISTORY = 500 // about three hours of 20 s calibrations
 const RECALIBRATE_BEYOND = 5 // points of sensitivity away from the reference
 
 export function createRecord(id: string, design: Design): AssetRecord {
@@ -87,7 +88,7 @@ export function reduce(s: Session, a: Action, now: string): Session {
       if (a.type !== 'service') return s
       const record: AssetRecord = {
         ...s.record, sensitivity: 100, refSensitivity: 100, safePause: false, warned: false,
-        history: [...s.record.history, { time: now, event: 'service', sensitivity: 100, provenance: 'mock' }],
+        history: [...s.record.history, { time: now, event: 'service' as const, sensitivity: 100, provenance: 'mock' as const }].slice(-MAX_HISTORY),
       }
       return log({ ...s, record, status: 'calibrating' }, now, 'service', 'Mock service performed: sensitivity restored to 100%')
     }
@@ -117,7 +118,7 @@ function calibrate(s: Session, now: string): Session {
   const { sensitivity } = s.record
   const record: AssetRecord = {
     ...s.record, refSensitivity: sensitivity,
-    history: [...s.record.history, { time: now, event: 'calibration', sensitivity, provenance: 'mock' }],
+    history: [...s.record.history, { time: now, event: 'calibration' as const, sensitivity, provenance: 'mock' as const }].slice(-MAX_HISTORY),
   }
   const done = log({ ...s, record, lastCalibration: s.elapsed, calibrationRequested: false }, now, 'calibration',
     `Mock calibration complete: reference sensitivity ${percent(sensitivity)}`)

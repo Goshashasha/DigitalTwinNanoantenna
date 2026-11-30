@@ -182,7 +182,7 @@ button.term:hover { background: var(--raised); }
 .labels { inset: 0; overflow: hidden; }
 .label3d { position: absolute; left: 0; top: 0; background: rgb(30 30 30 / 85%); padding: 0 4px; white-space: nowrap; }
 .label3d.sign { font-size: 18px; font-weight: 700; line-height: 1.2; padding: 0 6px; border: 1px solid #4c8dff; }
-.label3d.sign[data-sign='positive'] { border-color: #ffc470; }
+.label3d.sign[data-sign='positive'] { border-color: #ff8a9b; }
 .scene-status { left: 8px; top: 8px; background: var(--raised); border: 1px solid var(--service); padding: 2px 8px; font-weight: 700; }
 .legend { right: 8px; top: 8px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; background: rgb(30 30 30 / 88%); padding: 6px 8px; max-width: 230px; }
 .ramp { display: block; width: 200px; height: 10px; }

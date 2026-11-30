@@ -157,3 +157,10 @@ test('reduce does not mutate its input', () => {
   run(s, { type: 'disturb', loss: 50, cep: 30 }, tick, { type: 'service' })
   expect(s).toEqual(copy)
 })
+
+test('the history is capped at 500, newest kept', () => {
+  let s = run(ready(), { type: 'start' })
+  for (let i = 0; i < 600; i++) s = run(s, { type: 'calibrate' }, tick)
+  expect(s.record.history).toHaveLength(500)
+  expect(run(s, { type: 'disturb', loss: 1 }, { type: 'calibrate' }, tick).record.history.at(-1)!.sensitivity).toBe(99)
+})

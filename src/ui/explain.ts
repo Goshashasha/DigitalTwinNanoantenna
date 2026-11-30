@@ -33,7 +33,9 @@ function experimental(s: AppState): Sentence[] {
     return [...out, say('Calibrating: the twin is recording the reference response of the antenna (mock).')]
 
   const residual = residualPct(activeResult(s), session)!
-  if (residual > 5)
+  // a drift explains the difference by itself: calibrating would not change it
+  const drifted = Math.abs(deviations(session).cep) > 0.05 || Math.abs(deviations(session).ceo) > 0.05
+  if (residual > 5 && !drifted)
     out.push(say(`Calibration needed if this lasts: measured and predicted current differ by ${residual.toFixed(1)}%, above 5%${status === 'running' ? ', and Calibrate now is in the Twin model step' : ', so choose Calibrate now in the Twin model step'}.`, 'service'))
 
   const correction = record.events.find((e) => e.kind === 'correction')
@@ -73,6 +75,8 @@ function modeling(s: AppState): Sentence[] {
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is narrow, which concentrates the field strongly.`))
   else if (r.effectiveGap > 30)
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is wide, which concentrates the field much less.`))
+  else
+    out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap concentrates the field between the tips: a narrower gap would strengthen it.`))
   if (wear > 0)
     out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
   return out

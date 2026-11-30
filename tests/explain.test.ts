@@ -82,7 +82,7 @@ test('tuning offset in nm, or tuned', () => {
 test('gap effect below 10 nm and above 30 nm', () => {
   expect(said(design({ gap: 6 }))).toContain('6.0 nm gap')
   expect(said(design({ gap: 40 }))).toContain('40.0 nm gap')
-  expect(said(design({ gap: 20 }))).not.toContain('nm gap')
+  expect(said(design({ gap: 20 }))).toContain('narrower gap')
 })
 
 test('wear is stated as hypothetical', () => {
@@ -126,4 +126,13 @@ test('withTerms marks the first occurrence of each term only, whole words, and l
     .toEqual([['gap', 'gap'], ['resonance', 'resonance'], ['field-enhancement', 'Field enhancement']])
   expect(withTerms('Nothing here.')).toEqual(['Nothing here.'])
   expect(withTerms('Two nanoantennas').some((p) => typeof p !== 'string' && p.term.id === 'nanoantenna')).toBe(true)
+})
+
+test('a drift kept by a wide tolerance is not a calibration problem', () => {
+  const text = said(running({ type: 'controls', patch: { tolCep: 45 } }, { type: 'disturb', cep: 40 }, tick))
+  expect(text).toContain('within tolerance'); expect(text).not.toContain('Calibration needed')
+})
+
+test('Modeling always gives at least two sentences', () => {
+  expect(explain(design({}).get()).length).toBeGreaterThanOrEqual(2)
 })

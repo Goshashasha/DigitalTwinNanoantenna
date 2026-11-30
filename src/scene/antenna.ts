@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RANGES, type FieldLayer, type Metal, type PhysicsResult } from '../physics/types'
 import { activeResult, type AppState, type Store } from '../state'
 import { h, PROVENANCE, setText } from '../ui/dom'
-import { diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
+import { compress, diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
 import { THICKNESS, triangleOutline } from './geometry'
 import { createIntro } from './intro'
@@ -139,7 +139,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const texture = new DataTexture(texels, nx, ny)
   texture.colorSpace = SRGBColorSpace
   texture.magFilter = texture.minFilter = LinearFilter
-  const plane = new Mesh(new PlaneGeometry(fieldWidth, fieldHeight), new MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.92, toneMapped: false }))
+  const plane = new Mesh(new PlaneGeometry(fieldWidth, fieldHeight), new MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false }))
   scene.add(plane)
   const signedScale = Array.from({ length: 256 }, (_, i) => diverging(i / 127.5 - 1))
   const plainScale = Array.from({ length: 256 }, (_, i) => sequential(i / 255))
@@ -302,9 +302,10 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
       const top = r.field.max[s.view.layer]
       const signed = s.view.layer !== 'enhancement'
       for (let k = 0; k < values.length; k++) {
-        const unit = signed ? (values[k]! / (top || 1) + 1) / 2 : (values[k]! - 1) / (top - 1 || 1)
+        const strength = compress(signed ? values[k]! / (top || 1) : (values[k]! - 1) / (top - 1 || 1))
+        const unit = signed ? (strength + 1) / 2 : strength
         const [red, green, blue] = (signed ? signedScale : plainScale)[Math.round(Math.min(1, Math.max(0, unit)) * 255)]!
-        texels[4 * k] = red; texels[4 * k + 1] = green; texels[4 * k + 2] = blue; texels[4 * k + 3] = 255
+        texels[4 * k] = red; texels[4 * k + 1] = green; texels[4 * k + 2] = blue; texels[4 * k + 3] = 60 + Math.round(195 * Math.min(1, 1.6 * Math.abs(strength)))
       }
       texture.needsUpdate = true
     }
@@ -313,7 +314,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     for (const [i, { side, tip }] of charges.entries()) {
       const q = -side * charge
       tip.visible = s.view.kind === 'charges'
-      const [red, green, blue] = diverging(q >= 0 ? 1 : -1)
+      const [red, green, blue] = diverging(q >= 0 ? 0.5 : -0.5)
       tip.material.color.setRGB(red / 255, green / 255, blue / 255, SRGBColorSpace)
       tip.material.opacity = 0.2 + 0.8 * Math.abs(q)
       signs[i]!.hidden = !tip.visible || Math.abs(q) < 0.05
@@ -420,9 +421,12 @@ function legendFor(s: AppState, r: PhysicsResult): HTMLElement[] {
   const top = r.field.max[s.view.layer]
   const bar = h('span', { className: 'ramp' })
   bar.style.background = gradient(signed ? DIVERGING : SEQUENTIAL)
-  const ticks = signed ? [`−${top.toFixed(1)}`, '0', `+${top.toFixed(1)}`] : ['1', `${((1 + top) / 2).toFixed(1)}`, `${top.toFixed(1)}`]
+  // on a square-root scale, half of the bar is a quarter of the peak
+  const ticks = signed
+    ? [`−${top.toFixed(1)}`, `−${(top / 4).toFixed(1)}`, '0', `+${(top / 4).toFixed(1)}`, `+${top.toFixed(1)}`]
+    : ['1', `${(1 + (top - 1) / 4).toFixed(1)}`, `${top.toFixed(1)}`]
   return [
     h('strong', {}, signed ? `${LAYERS.find(([id]) => id === s.view.layer)![1]} field (${r.units.field === 'normalized' ? 'normalized to the incident peak' : r.units.field})` : 'Enhancement (×)'),
-    bar, h('span', { className: 'ticks' }, ...ticks.map((t) => h('span', {}, t))), badge,
+    bar, h('span', { className: 'ticks' }, ...ticks.map((t) => h('span', {}, t))), h('span', { className: 'note' }, 'Square-root color scale'), badge,
   ]
 }

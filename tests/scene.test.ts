@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { sceneSummary } from '../src/scene/antenna'
-import { diverging, sequential } from '../src/scene/colormap'
+import { compress, diverging, sequential } from '../src/scene/colormap'
 import { electronCount } from '../src/scene/electrons'
 import { triangleOutline } from '../src/scene/geometry'
 import { DEFAULT_DESIGN } from '../src/physics/types'
@@ -76,4 +76,9 @@ test('sceneSummary in Experimental says "Model, not measured" and gives gap, len
   setMode(store, 'experimental')
   const text = sceneSummary(store.get())
   expect(text).toContain('Model, not measured'); expect(text).toContain('14.0 nm'); expect(text).toContain('260 nm'); expect(text).toContain('Cu')
+})
+
+test('the square-root scale keeps the sign and lifts weak fields', () => {
+  expect(compress(1)).toBe(1); expect(compress(-0.25)).toBe(-0.5); expect(compress(0)).toBe(0); expect(compress(9)).toBe(1)
+  expect(compress(1 / 21.4)).toBeGreaterThan(0.2); expect(Math.abs(compress(Number.NaN))).toBe(0)
 })

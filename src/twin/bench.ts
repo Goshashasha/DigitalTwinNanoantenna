@@ -7,7 +7,8 @@ export interface Preset { label: string; action: Action; disabled?: string }
 export function benchPresets(s: Session): Record<PresetId, Preset> {
   const { tolCep, tolCeo, warn, critical } = s.record.controls
   const worn = degradation(s)
-  const offline = s.status === 'ready' || s.status === 'running' ? undefined : 'Connect the antenna first'
+  const offline = s.status === 'ready' || s.status === 'running' ? undefined
+    : s.status === 'safe-pause' ? 'Service the antenna first' : 'Connect the antenna first'
   const drift = (label: string, quantity: { cep?: number; ceo?: number }): Preset =>
     ({ label, action: { type: 'disturb', ...quantity }, disabled: offline })
   const wear = (label: string, target: number): Preset => ({

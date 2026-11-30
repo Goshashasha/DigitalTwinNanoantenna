@@ -261,3 +261,19 @@ test('typing a threshold moves the other one only for the value finally entered'
   await retype('12') // really below: the service threshold moves under it
   await expect(critical).toHaveValue('12'); await expect(warn).toHaveValue('11')
 })
+
+test('typing a target during an experiment applies only the value finally entered', async ({ page }) => {
+  await mode(page, 'Experimental')
+  await primary(page).click()
+  await expect(primary(page)).toHaveText('Start experiment', { timeout: 3000 })
+  await primary(page).click()
+  await step(page, 'laser').click()
+  const target = numberInput(page, 'targetCeo')
+  await target.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await target.pressSequentially('150', { delay: 600 }) // "1" and "15" stay on screen through several ticks
+  await expect(page.locator('.events')).not.toContainText('Mock laser correction')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.events')).toContainText('target 150.0 Hz', { timeout: 4000 })
+  await expect(page.locator('.events').getByText('Mock laser correction')).toHaveCount(1)
+})

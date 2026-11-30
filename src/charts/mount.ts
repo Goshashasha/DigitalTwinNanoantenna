@@ -177,4 +177,5 @@ export function mountCharts(el: HTMLElement, store: Store): void {
   }
   store.subscribe(update)
   update()
+  void document.fonts.ready.then(update) // first drawn with the fallback font
 }

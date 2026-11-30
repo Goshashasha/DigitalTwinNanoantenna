@@ -97,7 +97,9 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
   }
   const label = (axis: Axis) => (axis.unit ? `${axis.label} (${axis.unit})` : axis.label)
   text(label(spec.x), left + w / 2, height - 5, 'var(--text-2)', 'center')
-  ctx.save(); ctx.translate(11, top + h / 2); ctx.rotate(-Math.PI / 2); text(label(spec.y), 0, 0, 'var(--text-2)', 'center'); ctx.restore()
+  // a label longer than the axis would run over the title: the unit alone then fits
+  const yText = ctx.measureText(label(spec.y)).width <= h + 12 ? label(spec.y) : spec.y.unit
+  ctx.save(); ctx.translate(11, top + h / 2); ctx.rotate(-Math.PI / 2); text(yText, 0, 0, 'var(--text-2)', 'center'); ctx.restore()
 
   ctx.save()
   ctx.beginPath(); ctx.rect(left, top - 4, w, h + 8); ctx.clip()

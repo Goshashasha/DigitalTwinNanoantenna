@@ -22,8 +22,10 @@ export type View = { el: HTMLElement; update(): void }
 /**
  * Label, number box and slider for one ranged value. Keeps the last valid value while the text is invalid;
  * leaving the field, or Escape, with invalid text brings back the value it had when it got the focus.
+ * onRelease: applies only the value finally entered or the place where the slider is let go, because the
+ * values on the way would act on a running experiment.
  */
-export function numberField(key: keyof typeof RANGES, get: () => number, set: (v: number) => void): View {
+export function numberField(key: keyof typeof RANGES, get: () => number, set: (v: number) => void, onRelease = false): View {
   const { label, unit, min, max, step } = RANGES[key]
   const id = `field-${key}`
   const shared = { min: String(min), max: String(max), step: String(step) }
@@ -34,30 +36,42 @@ export function numberField(key: keyof typeof RANGES, get: () => number, set: (v
     h('label', { for: id }, label, h('span', { className: 'unit' }, unit)), number, range, error)
   const shown = () => String(Math.round(get() * 1000) / 1000)
   let bad = false
+  let dragging = false
   const invalid = (now: boolean) => { bad = now; error.hidden = !now; number.setAttribute('aria-invalid', String(now)) }
 
   let before = get()
   // digits typed on the way to an invalid entry ("9" of "999") were applied: undo them
   const leave = () => {
-    if (bad && number.isConnected) set(before)
+    if (bad && !onRelease && number.isConnected) set(before)
     invalid(false)
     number.value = shown()
     range.value = String(get())
   }
   number.addEventListener('focus', () => { before = get() })
-  number.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bad) { e.preventDefault(); leave() } })
+  number.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (bad || (onRelease && number.value !== shown()))) { e.preventDefault(); leave() } })
 
   number.addEventListener('input', () => {
     const value = Number(number.value)
     const ok = number.value.trim() !== '' && Number.isFinite(value) && value >= min && value <= max
     invalid(!ok)
-    if (ok) { set(value); range.value = number.value }
+    if (ok && !onRelease) set(value)
+    if (ok) range.value = number.value
   })
+  if (onRelease) {
+    number.addEventListener('change', () => { if (!bad) set(Number(number.value)) })
+    range.addEventListener('change', () => { dragging = false; set(Number(range.value)) })
+  }
   number.addEventListener('blur', leave)
-  range.addEventListener('input', () => { invalid(false); set(Number(range.value)); number.value = shown() })
+  range.addEventListener('input', () => {
+    invalid(false)
+    if (onRelease) { dragging = true; number.value = range.value } else { set(Number(range.value)); number.value = shown() }
+  })
 
   const update = () => {
-    if (document.activeElement !== number) { number.value = shown(); invalid(false) }
+    if (dragging) return
+    if (document.activeElement === number) { if (!onRelease) range.value = String(get()); return }
+    number.value = shown()
+    invalid(false)
     range.value = String(get())
   }
   update()

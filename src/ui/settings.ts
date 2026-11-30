@@ -89,22 +89,9 @@ const modeling: Panel = (store, step, add) => {
 const experimental: Panel = (store, step, add) => {
   const record = () => store.get().session.record
   const control = (k: keyof Controls) =>
-    add(numberField(k, () => record().controls[k], (v) => store.dispatch({ type: 'controls', patch: { [k]: v } })))
+    add(numberField(k, () => record().controls[k], (v) => store.dispatch({ type: 'controls', patch: { [k]: v } }), true))
   const read = (label: string, value: (s: AppState) => string) => add(readLine(label, () => value(store.get())))
   const mock = (label: string, value: (s: AppState) => string) => add(result('mock-measured', label, () => value(store.get())))
-  const threshold = (k: 'warn' | 'critical') => {
-    const other = k === 'warn' ? 'critical' : 'warn'
-    let kept: number | undefined
-    const view = numberField(k, () => record().controls[k], (v) => {
-      // put the other threshold back first: only the value finally entered may move it, not the digits on the way
-      if (kept !== undefined) store.dispatch({ type: 'controls', patch: { [other]: kept } })
-      store.dispatch({ type: 'controls', patch: { [k]: v } })
-    })
-    view.el.addEventListener('focusin', () => { kept ??= record().controls[other] })
-    view.el.addEventListener('focusout', (e) => { if (!view.el.contains(e.relatedTarget as Node | null)) kept = undefined })
-    return add(view)
-  }
-
   switch (step) {
     case 'laser': {
       const settings = (['lambda', 'duration', 'energy', 'cep', 'pol', 'rep'] as const).map((k) =>
@@ -155,7 +142,7 @@ const experimental: Panel = (store, step, add) => {
     }
     case 'decision':
       return [control('tolCep'), control('tolCeo'), mock('Corrections', (s) => String(s.session.record.corrections)),
-        disclosure(store, 'experimental-decision', 'More settings', threshold('warn'), threshold('critical'))]
+        disclosure(store, 'experimental-decision', 'More settings', control('warn'), control('critical'))]
   }
 }
 

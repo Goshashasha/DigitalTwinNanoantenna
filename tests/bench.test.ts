@@ -49,3 +49,8 @@ test('presets carry their names', () => {
   expect(Object.values(benchPresets(ready())).map((p) => p.label))
     .toEqual(['Small phase drift', 'Large phase drift', 'Frequency drift', 'Slight wear', 'Severe wear'])
 })
+
+test('in Safe Pause the bench asks for a service', () => {
+  const paused = run(ready(), { type: 'start' }, { type: 'disturb', loss: 35 }, { type: 'tick' })
+  for (const p of Object.values(benchPresets(paused))) expect(p.disabled).toBe('Service the antenna first')
+})

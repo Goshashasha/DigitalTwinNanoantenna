@@ -87,7 +87,7 @@ Every result carries a provenance badge: **Estimated** (formula) or **Mock measu
 
 ### 3.1 Configure a virtual design
 
-Select a loop step, then change a number or its slider. Views update immediately; there is no separate solver run. While a typed value is outside the accepted range the last valid value stays in use; leaving the field, or pressing Escape, then restores the value it had before you edited it.
+Select a loop step, then change a number or its slider. Views update immediately; there is no separate solver run. While a typed value is outside the accepted range the last valid value stays in use; leaving the field, or pressing Escape, then restores the value it had before you edited it. In Experimental, targets, tolerances and thresholds apply when the entry is finished (Enter or leaving the field) or the slider is released, so that intermediate digits never act on a running experiment.
 
 | Input | Where | Default | Allowed range / options |
 |---|---|---:|---|
@@ -113,8 +113,8 @@ The **File** menu exports the design, imports a design file (validated field by 
 | View | What is shown |
 |---|---|
 | Shape | Two 20 nm thick triangles with rounded tips on the waveguide, to scale, with gap dimension and scale bar |
-| Field: Total, Reference, Induced | A coloured plane at mid-thickness, diverging scale, normalized to the incident peak |
-| Field: Enhancement | The enhancement estimate on a sequential scale (no time dependence) |
+| Field: Total, Reference, Induced | A coloured plane at mid-thickness, signed square-root color scale (so that the weak incident pulse shows beside the hotspot), normalized to the incident peak |
+| Field: Enhancement | The enhancement estimate on a sequential square-root scale (no time dependence) |
 | Charges | The sign of the tip charges, with + and −, from the sign of the local field |
 
 Cameras: **Perspective**, **Top** (orthographic, for reading dimensions) and **Gap**. Orbit and zoom with the mouse or touch, or focus the view and use the arrow keys and + / −; double-click resets. The time line runs from −15 to +15 fs and is shared with the cursor of the Pulse chart. The moving dots illustrate the emission rate; they are not trajectories. Without WebGL the view explains that it is unavailable and the rest keeps working.
