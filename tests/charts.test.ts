@@ -1,14 +1,15 @@
 import { expect, test } from 'vitest'
 import { spec as ageing } from '../src/charts/ageing'
-import { spec as cep } from '../src/charts/cep'
+import { literature, spec as cep } from '../src/charts/cep'
 import { dialText } from '../src/charts/dial'
 import { spec as history, timeline } from '../src/charts/history'
 import { spec as live } from '../src/charts/live'
-import { format, niceTicks, readout, type PlotSpec } from '../src/charts/plot'
+import { format, niceTicks, readout, valueTicks, type PlotSpec } from '../src/charts/plot'
 import { spec as pulse } from '../src/charts/pulse'
 import { spec as spectrum } from '../src/charts/spectrum'
+import { computeProxy } from '../src/physics/proxy'
 import { DEFAULT_DESIGN, RANGES, type Design } from '../src/physics/types'
-import { createStore, setMode, type AppState, type Store } from '../src/state'
+import { createStore, registerDesign, setMode, type AppState, type Store } from '../src/state'
 import type { Action } from '../src/twin/session'
 import { keyNumbers } from '../src/ui/shell'
 import { memoryStorage } from './storage'
@@ -29,13 +30,15 @@ function valid(p: PlotSpec, label: string) {
   expect(numbers.every(Number.isFinite), `${label} ${p.title}`).toBe(true)
 }
 
-test('every spec has finite points and min < max at the RANGES corners, with pol 90 and sensitivity 0', () => {
+test('every spec stays finite at the RANGES corners with the new units, with pol 90 and sensitivity 0', () => {
   const store = open()
   const keys = ['gap', 'length', 'radius', 'lambda', 'duration', 'energy', 'pol', 'wear'] as const
   for (let mask = 0; mask < 2 ** keys.length; mask++) {
     const corner = Object.fromEntries(keys.map((k, i) => [k, mask & (1 << i) ? RANGES[k].max : RANGES[k].min])) as Record<(typeof keys)[number], number>
     const { wear, ...d } = corner
-    const design: Design = { ...DEFAULT_DESIGN, ...d }
+    // thickness only scales the currents: both extremes, alternating, instead of twice as many corners
+    const odd = [...mask.toString(2)].filter((bit) => bit === '1').length % 2
+    const design: Design = { ...DEFAULT_DESIGN, ...d, thickness: odd ? RANGES.thickness.max : RANGES.thickness.min }
     store.set({ design, scenario: { wear, pulses: 14 }, pinned: { design: DEFAULT_DESIGN, scenario: { wear: 0, pulses: 0 } } })
     modeling(store.get()).forEach((p) => valid(p, `corner ${mask}`))
   }
@@ -51,7 +54,9 @@ test('pulse: incident and local waveform above, forward and reverse emission bel
   const store = open(); store.set({ timeFs: 3.3 })
   const [wave, emission] = pulse(store.get())
   expect(wave.series.map((s) => s.name)).toEqual(['Incident', 'Local'])
-  expect(emission.series.map((s) => s.name)).toEqual(['Forward', 'Reverse'])
+  expect(emission.series.map((s) => s.name)).toEqual(['Forward', 'Reverse direction'])
+  expect([wave.y.unit, emission.y.unit]).toEqual(['V/nm', 'µA'])
+  expect(emission.y.format!(2.5e-30)).toBe('2.5e-30') // no floor: a weak emission is not printed as 0
   expect(wave.x).toEqual(emission.x); expect([wave.cursorX, emission.cursorX]).toEqual([3.3, 3.3])
   expect(emission.series[0]!.points.every(([, y]) => y >= 0)).toBe(true)
   expect(emission.series[1]!.points.every(([, y]) => y <= 0)).toBe(true)
@@ -72,13 +77,54 @@ test('spectrum: band centred on the laser wavelength, width = 0.441*lambda²/(c*
   expect(band!.to - band!.from).toBeCloseTo((0.441 * 1000 ** 2) / (299.792458 * 5), 8)
 })
 
-test('ageing: wear 0 → 100, wear 100 → 35, selected point', () => {
-  const store = open(); store.set({ scenario: { wear: 40, pulses: 9 } })
+test('ageing spec has 51 points and is not monotonic at the default design', () => {
+  const store = open(); store.set({ scenario: { wear: 20, pulses: 9 } })
   const p = ageing(store.get())
-  expect(p.series[0]!.points[0]).toEqual([0, 100])
-  const last = p.series[0]!.points.at(-1)!
-  expect(last[0]).toBe(100); expect(last[1]).toBeCloseTo(35, 10)
-  expect(p.markers![0]).toMatchObject({ x: 40, y: 74 })
+  const { points } = p.series[0]!
+  expect(points.map(([x]) => x)).toEqual(Array.from({ length: 51 }, (_, i) => 2 * i))
+  const at = (wear: number) => points[wear / 2]![1]
+  expect(at(20)).toBeGreaterThan(at(0)); expect(at(20)).toBeGreaterThan(at(60))
+  expect(p.markers![0]!.x).toBe(20); expect(p.markers![0]!.y).toBeCloseTo(at(20), 12)
+  expect(at(20)).toBeCloseTo(computeProxy(DEFAULT_DESIGN, { wear: 20, pulses: 9 }).emissionSummary.cepAmplitude, 12)
+  expect(p.y.format!(at(0))).toBe('93.7 fA')
+})
+
+test('axes follow the data at any size: no floor made for normalized values', () => {
+  const store = open()
+  const tight = (p: PlotSpec) => {
+    const peak = Math.max(...p.series.flatMap((s) => s.points.map(([, y]) => Math.abs(y))))
+    expect(peak, p.title).toBeGreaterThan(0)
+    expect(p.y.max / peak, p.title).toBeCloseTo(1.15, 10)
+  }
+  for (const duration of [5, 10, 30]) {
+    store.set({ design: { ...DEFAULT_DESIGN, duration } })
+    ;[...pulse(store.get()), cep(store.get()), ageing(store.get())].forEach(tight)
+  }
+  store.set({ design: { ...DEFAULT_DESIGN, pol: 90, energy: 10 } })
+  ;[...pulse(store.get()), cep(store.get()), ageing(store.get())].forEach(tight)
+  setMode(store, 'experimental'); act(store, { type: 'connect' }, tick)
+  tight(live(store.get()))
+  expect(live(store.get()).y).toMatchObject({ unit: '' })
+  expect(live(store.get()).y.format!(0.0937)).toBe('93.7 fA')
+})
+
+test('live: message below 1 aA, at duration 30', () => {
+  const store = open(); store.set({ design: { ...DEFAULT_DESIGN, duration: 30 } }); registerDesign(store)
+  const message = 'This pulse is too long to give a measurable phase signal.'
+  expect(live(store.get()).message).toBe(message)
+  act(store, { type: 'connect' }, tick)
+  expect(live(store.get()).message).toBe(message)
+  act(store, { type: 'disturb', loss: 50 }, { type: 'start' })
+  expect(live(store.get()).message).toContain('Safe Pause') // safety is said first
+})
+
+test('literature check: this design beside Yang 2020', () => {
+  const store = open()
+  expect(literature(store.get())).toEqual([
+    ['Pulse', '10 fs', '10 fs'],
+    ['CEP-sensitive current per pair', '93.7 fA', '1.3 pA, then 0.36 pA after degradation'],
+    ['Share of total', '1.1 × 10⁻⁴', '10⁻⁴ to 10⁻⁵'],
+  ])
 })
 
 test('live: predicted dashed, measured solid, fillBetween set; in safe-pause no measured points and a message', () => {
@@ -121,9 +167,15 @@ test('key numbers show the signed difference with the pinned design', () => {
   store.set({ pinned: { design: store.get().design, scenario: store.get().scenario } })
   store.set({ design: { ...store.get().design, gap: 8 } })
   const numbers = Object.fromEntries(keyNumbers(store.get()).map((n) => [n.label, n.delta]))
-  expect(numbers['Effective gap']).toBe('-2.0 nm')
+  expect(Object.keys(numbers)).toEqual(['Field enhancement', 'Peak local field', 'CEP-sensitive current', 'Share of total'])
   expect(numbers['Field enhancement']).toMatch(/^\+\d+\.\d\d×$/)
-  expect(numbers['Pulse exposure']).toBe('+0.0 decades')
+  expect(numbers['Peak local field']).toMatch(/^\+\d+\.\d V\/nm$/)
+  expect(numbers['CEP-sensitive current']).toMatch(/^[+−]\d+(\.\d+)? [afpn]A$/)
+  expect(numbers['Share of total']).toMatch(/^[+−][\d.]+ %$/)
+})
+
+test('key numbers: values of the default design', () => {
+  expect(keyNumbers(open().get()).map((n) => n.value)).toEqual(['21.43×', '30.0 V/nm', '93.7 fA', '0.011 %'])
 })
 
 test('readout interpolates each series that covers x', () => {
@@ -148,4 +200,14 @@ test('niceTicks', () => {
     expect(new Set(ticks).size).toBe(ticks.length)
     expect(ticks.every(Number.isFinite)).toBe(true)
   }
+})
+
+test('a short value axis is still graduated away from zero', () => {
+  for (const max of [34.5, 48.7, 5720, 1.15, 1.07e-13, 2.9e8]) {
+    const ticks = valueTicks(-max, max, 2)
+    expect(ticks.length, `±${max}`).toBeGreaterThanOrEqual(3)
+    expect(ticks.every((t) => Math.abs(t) <= max)).toBe(true)
+  }
+  expect(valueTicks(-34.5, 34.5, 2)).toEqual([-20, 0, 20])
+  expect(valueTicks(0, 100, 5)).toEqual(niceTicks(0, 100, 5))
 })

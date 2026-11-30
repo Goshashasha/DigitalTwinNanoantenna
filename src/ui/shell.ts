@@ -3,6 +3,7 @@ import type { Provenance } from '../physics/types'
 import { activeResult, pinnedResult, setMode, type AppState, type Mode, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h, PROVENANCE, setText } from './dom'
+import { formatCurrent, formatShare } from './format'
 
 export interface Slots {
   actions: HTMLElement; loop: HTMLElement; settings: HTMLElement; primary: HTMLElement; bench: HTMLElement
@@ -15,21 +16,26 @@ const signed = (difference: number, digits: number, unit: string) => {
   const rounded = Number(difference.toFixed(digits))
   return `${rounded < 0 ? '-' : '+'}${Math.abs(rounded).toFixed(digits)}${unit}`
 }
+/** A signed difference in a format that spans decades; "below …" takes no sign. */
+const signedWith = (format: (v: number) => string, difference: number) => {
+  const text = format(Math.abs(difference))
+  return text.startsWith('below') ? text : `${difference < 0 ? '−' : '+'}${text}`
+}
 
 export function keyNumbers(s: AppState): KeyNumber[] {
   if (s.mode === 'modeling') {
     const r = activeResult(s)
     const ref = pinnedResult(s)
-    const delta = (difference: () => number, digits: number, unit: string) => (ref ? signed(difference(), digits, unit) : undefined)
+    const now = r.emissionSummary, was = ref?.emissionSummary
     return [
       { label: 'Field enhancement', value: `${r.enhancement.toFixed(2)}×`, badge: r.provenance.enhancement,
-        delta: delta(() => r.enhancement - ref!.enhancement, 2, '×') },
-      { label: 'Effective gap', value: `${r.effectiveGap.toFixed(1)} nm`, badge: 'estimated',
-        delta: delta(() => r.effectiveGap - ref!.effectiveGap, 1, ' nm') },
-      { label: 'Resonance', value: `${r.resonance.toFixed(0)} nm`, badge: r.provenance.spectrum,
-        delta: delta(() => r.resonance - ref!.resonance, 0, ' nm') },
-      { label: 'Pulse exposure', value: `10^${s.scenario.pulses.toFixed(1)}`, badge: 'estimated',
-        delta: delta(() => s.scenario.pulses - s.pinned!.scenario.pulses, 1, ' decades') },
+        delta: ref ? signed(r.enhancement - ref.enhancement, 2, '×') : undefined },
+      { label: 'Peak local field', value: `${now.peakField.toFixed(1)} V/nm`, badge: r.provenance.field,
+        delta: was && signed(now.peakField - was.peakField, 1, ' V/nm') },
+      { label: 'CEP-sensitive current', value: formatCurrent(now.cepAmplitude), badge: r.provenance.current,
+        delta: was && signedWith(formatCurrent, now.cepAmplitude - was.cepAmplitude) },
+      { label: 'Share of total', value: formatShare(now.share), badge: r.provenance.current,
+        delta: was && signedWith(formatShare, now.share - was.share) },
     ]
   }
   const { session } = s

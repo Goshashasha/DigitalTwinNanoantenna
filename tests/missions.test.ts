@@ -21,7 +21,7 @@ const design = (store: Store, patch: Partial<typeof DEFAULT_DESIGN>) => store.se
 
 test('the three missions of spec 5.9', () => {
   expect(MISSIONS.map((m) => [m.id, m.title, m.mode, m.steps.length])).toEqual([
-    ['tune', 'Tune the antenna', 'modeling', 6], ['drift', 'The laser drifts', 'experimental', 4], ['ageing', 'The antenna ages', 'experimental', 7]])
+    ['tune', 'Tune the antenna', 'modeling', 7], ['drift', 'The laser drifts', 'experimental', 4], ['ageing', 'The antenna ages', 'experimental', 7]])
   for (const m of MISSIONS) { expect(m.goal && m.learned).toBeTruthy(); for (const s of m.steps) expect(s.text && s.target).toBeTruthy() }
 })
 
@@ -43,6 +43,10 @@ test('tune starts from its own state, and each step completes on its state and n
   store.set({ scenario: { wear: 59, pulses: 9 } }); waits(store)
   store.set({ scenario: { wear: 60, pulses: 9 } }); reaches(store, 5)
   store.set({ chart: { ...store.get().chart, modeling: 'ageing' } }); reaches(store, 6)
+  expect(store.get().mission!.finished).toBe(false)
+  design(store, { duration: 6 }); waits(store) // not on the CEP chart yet
+  design(store, { duration: 10 }); store.set({ chart: { ...store.get().chart, modeling: 'cep' } }); waits(store) // not done at 10 fs
+  design(store, { duration: 6 }); reaches(store, 7)
   expect(store.get().mission!.finished).toBe(true)
 })
 

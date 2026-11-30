@@ -1,22 +1,34 @@
-import { wearSensitivity } from '../physics/proxy'
-import type { AppState } from '../state'
+// CEP-sensitive current against hypothetical wear. It is not monotonic: nothing here may smooth or sort it.
+import { computeProxy } from '../physics/proxy'
+import type { Design } from '../physics/types'
+import { activeResult, type AppState } from '../state'
+import { formatCurrent } from '../ui/format'
 import type { PlotSpec, Series } from './plot'
+
+const curves = new WeakMap<Design, [number, number][]>()
+
+/** 51 wear values. The curve depends on the design alone, so moving the wear slider computes nothing again. */
+function curve(design: Design): [number, number][] {
+  let points = curves.get(design)
+  if (!points) {
+    points = Array.from({ length: 51 }, (_, i): [number, number] =>
+      [2 * i, computeProxy(design, { wear: 2 * i, pulses: 0 }).emissionSummary.cepAmplitude])
+    curves.set(design, points)
+  }
+  return points
+}
 
 export function spec(s: AppState): PlotSpec {
   const { wear } = s.scenario
-  const series: Series[] = [{
-    name: 'Sensitivity', color: 'var(--predicted)', dash: true,
-    points: Array.from({ length: 101 }, (_, w): [number, number] => [w, wearSensitivity(w)]),
-  }]
-  // the curve is the same for every design: the reference is where the pinned scenario sits on it
-  if (s.pinned) {
-    const w = s.pinned.scenario.wear, y = wearSensitivity(w)
-    series.push({ name: 'Reference', color: 'var(--text)', dash: true, faint: true, points: [[0, y], [w, y], [w, 0]] })
-  }
+  const r = activeResult(s)
+  const series: Series[] = [{ name: 'CEP-sensitive current', color: 'var(--predicted)', dash: true, points: curve(s.design) }]
+  if (s.pinned) series.push({ name: 'Reference', color: 'var(--text)', dash: true, faint: true, points: curve(s.pinned.design) })
+  const here = r.emissionSummary.cepAmplitude
+  const high = 1.15 * Math.max(here, ...series.flatMap((v) => v.points.map(([, y]) => y))) || 1
   return {
-    title: 'Ageing scenario', badge: 'estimated', series,
+    title: 'Ageing scenario', badge: r.provenance.current, series,
     x: { label: 'Hypothetical wear', unit: '%', min: 0, max: 100 },
-    y: { label: 'Sensitivity', unit: '%', min: 0, max: 100 },
-    markers: [{ x: wear, y: wearSensitivity(wear), label: `Wear ${wear}%` }],
+    y: { label: 'CEP-sensitive current', unit: '', min: 0, max: high, format: formatCurrent },
+    markers: [{ x: wear, y: here, label: `Wear ${wear}%` }],
   }
 }

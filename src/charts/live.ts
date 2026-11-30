@@ -1,5 +1,6 @@
 import { measuredCurrent, predictedCurrent } from '../adapters/mock'
 import { activeResult, type AppState } from '../state'
+import { formatCurrent } from '../ui/format'
 import type { PlotSpec } from './plot'
 
 const TIMES = Array.from({ length: 401 }, (_, i) => i / 10)
@@ -12,17 +13,18 @@ export function spec(s: AppState): PlotSpec {
     const value = measuredCurrent(r, session, t)
     return value === null ? [] : [[t, value]]
   })
-  const high = Math.max(1.2, 1.15 * Math.max(...[...predicted, ...measured].map(([, y]) => Math.abs(y))))
+  const high = 1.15 * Math.max(...[...predicted, ...measured].map(([, y]) => Math.abs(y))) || 1
   return {
     title: 'Photocurrent', badge: 'mock-measured',
     x: { label: 'Measurement time', unit: 'ms', min: 0, max: 40 },
-    y: { label: 'Current', unit: 'norm.', min: -high, max: high },
+    y: { label: 'Current', unit: '', min: -high, max: high, format: formatCurrent },
     series: [
       { name: 'Predicted', color: 'var(--predicted)', dash: true, points: predicted },
       { name: 'Mock measured', color: 'var(--measured)', points: measured },
     ],
     fillBetween: measured.length ? [0, 1] : undefined,
     message: session.status === 'safe-pause' ? 'Safe Pause: laser stopped, no measured current.'
+      : r.emissionSummary.cepAmplitude < 1e-6 ? 'This pulse is too long to give a measurable phase signal.' // below 1 aA
       : session.status === 'disconnected' ? 'Connect the antenna to measure.'
       : session.status === 'calibrating' ? 'Calibrating: no measurement yet.'
       : undefined,

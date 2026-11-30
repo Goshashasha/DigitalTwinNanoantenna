@@ -1,8 +1,9 @@
 // One small line-chart drawer shared by every chart. Specs are plain data; colours are CSS tokens.
 import type { Provenance } from '../physics/types'
 import { PROVENANCE } from '../ui/dom'
+import { formatNumber } from '../ui/format'
 
-export interface Axis { label: string; unit: string; min: number; max: number; integer?: boolean }
+export interface Axis { label: string; unit: string; min: number; max: number; integer?: boolean; format?: (v: number) => string }
 export interface Series { name: string; color: string; dash?: boolean; faint?: boolean; points: [number, number][] }
 export interface PlotSpec {
   title: string; x: Axis; y: Axis; series: Series[]; markers?: { x: number; y: number; label: string }[]
@@ -10,7 +11,8 @@ export interface PlotSpec {
   fillBetween?: [number, number]; cursorX?: number; message?: string; badge: Provenance
 }
 
-const MARGIN = { left: 52, right: 14, top: 26, bottom: 32 }
+// the same left margin everywhere keeps stacked time axes aligned; it holds "below 1 aA"
+const MARGIN = { left: 76, right: 14, top: 26, bottom: 32 }
 /** Opacity of the pinned reference: lighter than the design, still 3:1 on the panel. */
 export const FAINT = 0.7
 // a reference prediction is dotted, the current one dashed, measurements solid
@@ -23,6 +25,13 @@ export function niceTicks(min: number, max: number, n: number): number[] {
   const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw * (1 - 1e-9))!
   const ticks: number[] = []
   for (let k = Math.ceil(min / step - 1e-9); k * step <= max + step * 1e-9; k++) ticks.push(Number((k * step).toPrecision(12)) + 0)
+  return ticks
+}
+
+/** Ticks of the value axis. A short plot would keep only its zero line: finer steps until it is graduated. */
+export function valueTicks(min: number, max: number, n: number): number[] {
+  let ticks = niceTicks(min, max, n)
+  while (ticks.length < 3 && n < 20) ticks = niceTicks(min, max, ++n)
   return ticks
 }
 
@@ -42,8 +51,9 @@ export function readout(spec: PlotSpec, x: number): { name: string; value: numbe
 export const dataX = (spec: PlotSpec, width: number, px: number) =>
   spec.x.min + ((px - MARGIN.left) / Math.max(1, width - MARGIN.left - MARGIN.right)) * (spec.x.max - spec.x.min)
 
-export const format = (v: number) =>
-  Math.abs(v) < 1e-12 ? '0' : Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3 ? v.toExponential(1) : String(Number(v.toPrecision(3)))
+/** Default tick and readout text. Rounding noise reads as 0, so currents bring their own format. */
+export const format = (v: number) => (Math.abs(v) < 1e-12 ? '0' : formatNumber(v))
+export const show = (axis: Axis, v: number) => (axis.format ?? format)(v)
 
 /** Sizes the backing store to the displayed size and returns a context in CSS pixels. */
 export function prepare(c: HTMLCanvasElement) {
@@ -87,13 +97,16 @@ export function drawPlot(c: HTMLCanvasElement, spec: PlotSpec, hoverX?: number):
   }
   text(PROVENANCE[spec.badge], width - 8, 15, 'var(--text-2)', 'right')
 
-  for (const t of niceTicks(spec.y.min, spec.y.max, Math.max(2, Math.round(h / 36)))) {
+  let above = ''
+  for (const t of valueTicks(spec.y.min, spec.y.max, Math.max(2, Math.round(h / 36)))) {
     line(left, py(t), left + w, py(t), 'var(--line)')
-    text(format(t), left - 6, py(t) + 4, 'var(--text-2)', 'right')
+    const value = show(spec.y, t)
+    if (value !== above) text(value, left - 6, py(t) + 4, 'var(--text-2)', 'right') // "below 1 aA" is not repeated
+    above = value
   }
   for (const t of niceTicks(spec.x.min, spec.x.max, Math.max(2, Math.round(w / 90))).filter((v) => !spec.x.integer || Number.isInteger(v))) {
     line(px(t), top, px(t), top + h, 'var(--line)')
-    text(format(t), px(t), top + h + 14, 'var(--text-2)', 'center')
+    text(show(spec.x, t), px(t), top + h + 14, 'var(--text-2)', 'center')
   }
   const label = (axis: Axis) => (axis.unit ? `${axis.label} (${axis.unit})` : axis.label)
   text(label(spec.x), left + w / 2, height - 5, 'var(--text-2)', 'center')

@@ -25,8 +25,10 @@ export const MISSIONS: Mission[] = [
       step('compare', 'Press Compare to pin this design as the reference.', (s) => s.pinned !== null),
       step('wear', 'Apply wear: set Wear to 60% or more, in the Ageing scenario of the Antenna step.', (s) => s.scenario.wear >= 60),
       step('tab-ageing', 'Compare: open the Ageing chart and read the differences in the key numbers.', (s) => s.chart.modeling === 'ageing'),
+      step('duration', 'Shorten the pulse and open the CEP response: set Duration to 6 fs or less in the Laser step.',
+        (s) => s.chart.modeling === 'cep' && s.design.duration <= 6),
     ],
-    learned: 'Geometry decides the response: length sets the resonance, a narrow gap concentrates the field, and wear undoes both.',
+    learned: 'Geometry decides the response: length sets the resonance, a narrow gap concentrates the field, and wear undoes both. Only a pulse of a few cycles gives a clear phase signal.',
   },
   {
     id: 'drift', title: 'The laser drifts', mode: 'experimental',

@@ -4,6 +4,7 @@ import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
 import { activeResult, type AppState, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
+import { formatShare } from './format'
 
 type Tone = 'neutral' | 'service' | 'critical'
 type Sentence = { text: string; tone: Tone }
@@ -71,14 +72,23 @@ function modeling(s: AppState): Sentence[] {
   out.push(offset > 50
     ? say(`The resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm away from the laser wavelength (${lambda} nm): the antenna is detuned and the field enhancement is ${r.enhancement.toFixed(1)}×.`)
     : say(`The antenna is tuned: its resonance (${r.resonance.toFixed(0)} nm) is ${offset.toFixed(0)} nm from the laser wavelength, with a field enhancement of ${r.enhancement.toFixed(1)}×.`))
-  if (r.effectiveGap < 10)
+  if (wear > 0) {
+    // the wear sentence names the new gap, so it stands in for the gap sentence
+    out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
+    const unworn = activeResult({ ...s, scenario: { ...s.scenario, wear: 0 } })
+    if (r.emissionSummary.cepAmplitude > unworn.emissionSummary.cepAmplitude)
+      out.push(say('At this setting wear raises the phase signal. It depends on how the half-cycles balance, as Yang 2020 also cautions.'))
+  } else if (r.effectiveGap < 10)
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is narrow, which concentrates the field strongly.`))
   else if (r.effectiveGap > 30)
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap is wide, which concentrates the field much less.`))
   else
     out.push(say(`The ${r.effectiveGap.toFixed(1)} nm gap concentrates the field between the tips: a narrower gap would strengthen it.`))
-  if (wear > 0)
-    out.push(say(`Wear ${wear}% is a hypothetical scenario: it widens the gap to ${r.effectiveGap.toFixed(1)} nm and rounds the tips to ${r.effectiveRadius.toFixed(1)} nm.`))
+  const { share, peakField, beyondRange } = r.emissionSummary
+  const cycles = (s.design.duration * 299.792458) / lambda
+  const range = beyondRange ? `; the ${peakField.toFixed(0)} V/nm peak field is beyond the range where this simple law is reliable` : ''
+  out.push(say(`The ${s.design.duration} fs pulse holds ${cycles.toFixed(1)} optical cycles, and the phase signal is ${formatShare(share)} of the emitted current${range}.`,
+    beyondRange ? 'service' : 'neutral'))
   return out
 }
 
@@ -140,9 +150,16 @@ export function mountExplain(el: HTMLElement, store: Store): void {
   const list = h('div', { className: 'sentences', 'aria-live': 'polite' })
   const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
     h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
-  el.append(h('h2', {}, 'What this means'), list, glossary)
+  const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the estimate' })
+  el.append(h('h2', {}, 'What this means'), list, assumptions, glossary)
   let shown = ''
+  let noted = ''
   const update = () => {
+    const { notes } = activeResult(store.get())
+    if (notes.join('|') !== noted) {
+      noted = notes.join('|')
+      assumptions.replaceChildren(...notes.map((text) => h('li', {}, text)))
+    }
     const sentences = explain(store.get())
     const next = sentences.map((x) => `${x.tone}:${x.text}`).join('|')
     if (next === shown) return

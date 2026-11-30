@@ -11,7 +11,6 @@ export function wave(d: Design, tFs: number, phiDeg = d.cep): number {
   return Math.exp((-2 * Math.log(2) * tFs * tFs) / (d.duration * d.duration)) * Math.cos(((2 * Math.PI * LIGHT) / d.lambda) * tFs + rad(phiDeg))
 }
 
-export const wearSensitivity = (wear: number) => 100 * (1 - (0.65 * wear) / 100)
 export const exposureSeconds = (d: Design, s: Scenario) => 10 ** s.pulses / (d.rep * 1e6)
 
 export function computeProxy(d: Design, s: Scenario): PhysicsResult {

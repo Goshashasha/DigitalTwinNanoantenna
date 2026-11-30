@@ -1,13 +1,13 @@
 // Chart tabs, comparison button, hover and keyboard readout.
 import type { AppState, ExpChart, ModelChart, Store } from '../state'
-import { h, setText, type View } from '../ui/dom'
+import { h, PROVENANCE, setText, type View } from '../ui/dom'
 import { spec as ageing } from './ageing'
-import { spec as cep } from './cep'
+import { CAPTION, literature, spec as cep } from './cep'
 import { mapView } from './designMap'
 import { dialText, drawDial } from './dial'
 import { MARKS, spec as history, timeline } from './history'
 import { spec as live } from './live'
-import { dataX, drawPlot, format, readout, type PlotSpec } from './plot'
+import { dataX, drawPlot, readout, show as valueText, type PlotSpec } from './plot'
 import { spec as pulse } from './pulse'
 import { spec as spectrum } from './spectrum'
 
@@ -25,9 +25,10 @@ const TABS: Record<'modeling' | 'experimental', Tab[]> = {
   modeling: [
     { id: 'pulse', label: 'Pulse', build: (store, say) =>
       stack('column', ([0, 1] as const).map((i) => plotView(store, () => pulse(store.get())[i], say, setTime(store)))) },
-    { id: 'cep', label: 'CEP response', build: single(cep) },
+    { id: 'cep', label: 'CEP response', build: (store, say) => stack('row', [plotView(store, () => cep(store.get()), say), literatureView(store)]) },
     { id: 'spectrum', label: 'Spectrum', build: single(spectrum) },
-    { id: 'ageing', label: 'Ageing', build: single(ageing) },
+    { id: 'ageing', label: 'Ageing', build: (store, say) =>
+      stack('column', [plotView(store, () => ageing(store.get()), say), caption('Hypothetical wear. The signal can rise before it falls.')]) },
     { id: 'map', label: 'Design map', build: mapView },
   ],
   experimental: [
@@ -53,17 +54,17 @@ function plotView(store: Store, make: () => PlotSpec, say: (text: string) => voi
     drawPlot(canvas, spec, hover)
     const ranges = spec.series.filter((s) => s.points.length).map((s) => {
       const ys = s.points.map(([, y]) => y)
-      return `${s.name} from ${format(Math.min(...ys))} to ${format(Math.max(...ys))}`
+      return `${s.name} from ${valueText(spec.y, Math.min(...ys))} to ${valueText(spec.y, Math.max(...ys))}`
     })
     canvas.setAttribute('aria-label',
-      [spec.title, ...ranges, ...(spec.markers ?? []).map((m) => `${m.label}: ${format(m.y)}`), spec.message ?? '', 'Arrow keys read values.'].filter(Boolean).join('. '))
+      [spec.title, ...ranges, ...(spec.markers ?? []).map((m) => `${m.label}: ${valueText(spec.y, m.y)}`), spec.message ?? '', 'Arrow keys read values.'].filter(Boolean).join('. '))
   }
   const show = (x: number | undefined) => {
     hover = x
     update()
     if (x === undefined) return say('')
     const spec = make()
-    say([`${spec.x.label} ${format(x)} ${spec.x.unit}`.trim(), ...readout(spec, x).map((r) => `${r.name} ${format(r.value)}`)].join(' · '))
+    say([`${spec.x.label} ${valueText(spec.x, x)} ${spec.x.unit}`.trim(), ...readout(spec, x).map((r) => `${r.name} ${valueText(spec.y, r.value)}`)].join(' · '))
   }
   const at = (event: PointerEvent) => dataX(make(), canvas.clientWidth, event.offsetX)
   const snapped = (x: number) => { const xs = positions(make()); return xs.length ? xs[nearest(xs, x)] : undefined }
@@ -88,6 +89,25 @@ function plotView(store: Store, make: () => PlotSpec, say: (text: string) => voi
     show(xs[Math.min(xs.length - 1, Math.max(0, next))])
   })
   new ResizeObserver(update).observe(el)
+  return { el, update }
+}
+
+const caption = (text: string): View => ({ el: h('p', { className: 'note caption' }, text), update: () => {} })
+
+/** This design beside the published values of Yang 2020. */
+function literatureView(store: Store): View {
+  const rows = literature(store.get()).map(([label]) => ({ label, here: h('td'), there: h('td') }))
+  const el = h('div', { className: 'literature' }, h('h3', {}, 'Literature check'),
+    h('table', {},
+      h('thead', {}, h('tr', {}, h('td'),
+        h('th', { scope: 'col' }, 'This design', h('span', { className: 'badge', 'data-provenance': 'estimated' }, PROVENANCE.estimated)),
+        h('th', { scope: 'col' }, 'Yang 2020'))),
+      h('tbody', {}, ...rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), r.here, r.there)))),
+    h('p', { className: 'note' }, CAPTION))
+  const update = () => {
+    if (!el.isConnected) return
+    literature(store.get()).forEach(([, here, there], i) => { setText(rows[i]!.here, here); setText(rows[i]!.there, there) })
+  }
   return { el, update }
 }
 

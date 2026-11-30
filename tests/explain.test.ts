@@ -136,3 +136,26 @@ test('a drift kept by a wide tolerance is not a calibration problem', () => {
 test('Modeling always gives at least two sentences', () => {
   expect(explain(design({}).get()).length).toBeGreaterThanOrEqual(2)
 })
+
+test('explain: 10 fs at 1177 nm mentions 2.5 optical cycles', () => {
+  const text = said(design({}))
+  expect(text).toContain('2.5 optical cycles'); expect(text).toContain('0.011 %')
+})
+
+test('explain: beyond the range of the law only when the field is that high', () => {
+  expect(said(design({}))).toContain('beyond the range where this simple law is reliable')
+  expect(said(design({ gap: 40 }))).not.toContain('beyond the range')
+})
+
+test('explain: wear 20 at default mentions that wear raises the phase signal; wear 80 does not', () => {
+  const raised = 'At this setting wear raises the phase signal. It depends on how the half-cycles balance, as Yang 2020 also cautions.'
+  expect(said(design({}, 20))).toContain(raised)
+  expect(said(design({}, 80))).not.toContain('wear raises')
+  expect(said(design({}))).not.toContain('wear raises')
+})
+
+test('glossary: Fowler-Nordheim describes the law now in use', () => {
+  const term = GLOSSARY.find((t) => t.id === 'fowler-nordheim')!
+  expect(`${term.meaning} ${term.why}`).not.toMatch(/sixth-power/)
+  expect(term.why).toContain('local field'); expect(term.source).toContain('feild electron emission theory.pdf')
+})

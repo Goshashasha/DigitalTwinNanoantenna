@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { expect, mode, primary, test } from './app'
+import { expect, mode, numberInput, primary, step, test } from './app'
 
 /** Number of distinct colours in a 2D canvas, sampled. */
 const colours = (canvas: Locator) => canvas.evaluate((el) => {
@@ -79,7 +79,7 @@ test('Compare then Clear comparison', async ({ page }) => {
   await page.getByRole('button', { name: 'Compare' }).click()
   await page.locator('#field-gap').fill('30')
   await expect(canvas).toHaveAttribute('aria-label', /Reference from/)
-  await expect(page.locator('.metrics')).toContainText('vs reference +20.0 nm')
+  await expect(page.locator('.metrics')).toContainText(/vs reference -\d+\.\d\d×/) // a wider gap enhances less
   await page.getByRole('button', { name: 'Clear comparison' }).click()
   await expect(canvas).not.toHaveAttribute('aria-label', /Reference from/)
   await expect(page.locator('.metrics')).not.toContainText('vs reference')
@@ -95,4 +95,69 @@ test('dragging on the pulse chart moves the time cursor', async ({ page }) => {
   await page.mouse.up()
   await page.mouse.move(0, 0)
   expect((await canvas.screenshot()).equals(before)).toBe(false)
+})
+
+test('CEP response shows the literature check', async ({ page }) => {
+  await page.getByRole('tab', { name: 'CEP response' }).click()
+  const check = page.locator('.literature')
+  await expect(check).toContainText('93.7 fA')
+  await expect(check).toContainText('1.3 pA, then 0.36 pA after degradation')
+  await expect(check).toContainText('Different device, array of pairs on glass. Order of magnitude only.')
+  await expect(page.locator(plots)).toHaveAttribute('aria-label', /CEP-sensitive|Current|fA/)
+})
+
+test('design map in current: progress, then a readout in current and a chosen cell', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Design map' }).click()
+  await page.getByLabel('Map quantity').selectOption('current')
+  const progress = page.locator('.map-progress')
+  await expect(progress).toBeEmpty({ timeout: 20000 })
+  const canvas = page.locator(plots)
+  await expect(canvas).toHaveAttribute('aria-label', /CEP-sensitive current.*up to .*A/)
+  await expect.poll(() => colours(canvas)).toBeGreaterThan(30)
+  await canvas.focus()
+  await expect(page.locator('.readout')).toContainText('Gap 11 nm, wavelength 1180 nm: CEP-sensitive current')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(numberInput(page, 'gap')).toHaveValue('13')
+  await page.getByRole('tab', { name: 'Pulse' }).click()
+  await page.getByRole('tab', { name: 'Design map' }).click()
+  await expect(page.getByLabel('Map quantity')).toHaveValue('current')
+})
+
+test('a 30 fs pulse says below 1 aA, in the loop, the key numbers and the map', async ({ page }) => {
+  await step(page, 'laser').click()
+  await numberInput(page, 'duration').fill('30')
+  await expect(step(page, 'current')).toContainText('below 1 aA')
+  await expect(page.locator('.metrics')).toContainText('below 1 aA')
+  await page.getByRole('tab', { name: 'Design map' }).click()
+  await page.getByLabel('Map quantity').selectOption('current')
+  await expect(page.locator('.map-progress')).toBeEmpty({ timeout: 20000 })
+  await expect(page.locator(plots)).toHaveAttribute('aria-label', /Every cell is below 1 aA/)
+})
+
+test('dragging Duration for 3 s on the Ageing tab keeps at least 20 frames per second', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Ageing' }).click()
+  await step(page, 'laser').click()
+  const box = (await page.getByLabel('Duration (fs) slider').boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width / 2, y)
+  await page.mouse.down()
+  await page.evaluate(() => {
+    const w = window as unknown as { frames_: number; values: Set<string> }
+    w.frames_ = 0
+    w.values = new Set()
+    document.addEventListener('input', (e) => w.values.add((e.target as HTMLInputElement).value))
+    const count = () => { w.frames_++; requestAnimationFrame(count) }
+    requestAnimationFrame(count)
+  })
+  const from = Date.now()
+  for (let i = 0; Date.now() - from < 3000; i++) await page.mouse.move(box.x + box.width * (0.1 + 0.8 * Math.abs(((i % 60) / 30) - 1)), y)
+  const seen = await page.evaluate(() => {
+    const w = window as unknown as { frames_: number; values: Set<string> }
+    return { frames: w.frames_, values: w.values.size }
+  })
+  const rate = seen.frames / ((Date.now() - from) / 1000)
+  await page.mouse.up()
+  expect(seen.values, 'the slider moved').toBeGreaterThan(10)
+  expect(rate, `${rate.toFixed(1)} fps`).toBeGreaterThanOrEqual(20)
 })

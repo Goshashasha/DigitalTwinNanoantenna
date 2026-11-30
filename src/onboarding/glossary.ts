@@ -44,7 +44,7 @@ export const GLOSSARY: Term[] = [
   term('fdtd', 'FDTD', 'Finite-difference time-domain: solving the Maxwell equations step by step in time on a grid.',
     'It can compute the field around a metal nanostructure; the fields shown here are estimates, not FDTD.', FDTD),
   term('fowler-nordheim', 'Fowler-Nordheim', 'A law for the current of electrons that tunnel out of a metal under a strong electric field.',
-    'It is the usual way to estimate emission; this version uses a simpler sixth-power estimate.', FORBES),
+    'The twin integrates it over the local field of the pulse to estimate the current, without image-charge or space-charge corrections.', FORBES),
 ]
 
 const patterns = GLOSSARY.map((t) => ({ term: t, pattern: new RegExp(`(?<![\\w-])${t.term}s?(?![\\w-])`, 'i') }))
