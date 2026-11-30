@@ -101,10 +101,11 @@ Select a loop step, then change a number or its slider. Views update immediately
 | Length | Antenna | 220 nm | 80–400 nm |
 | Metal | Antenna | Au | Au, Ag, Cu, Al |
 | Tip radius | Antenna, More settings | 4 nm | 1–25 nm |
+| Metal thickness | Antenna, More settings | 20 nm | 5–100 nm |
 | Wear | Antenna, Ageing scenario | 0% | 0–100% |
 | log10 pulse count | Ageing scenario, More settings | 9 | 0–14 |
 
-Metal selection changes only an empirical resonance offset and the displayed colour; no measured optical constants or work functions are loaded. **Reset design** restores the defaults.
+Metal selection changes an empirical resonance offset, the work function used for the emission and the displayed colour; no measured optical constants are loaded. The thickness changes the emitting area and the 3D shape. **Reset design** restores the defaults.
 
 The **File** menu exports the design, imports a design file (validated field by field, refused with the reason), and registers the current design as a new antenna for Experimental Mode.
 
@@ -112,8 +113,8 @@ The **File** menu exports the design, imports a design file (validated field by 
 
 | View | What is shown |
 |---|---|
-| Shape | Two 20 nm thick triangles with rounded tips on the waveguide, to scale, with gap dimension and scale bar |
-| Field: Total, Reference, Induced | A coloured plane at mid-thickness, signed square-root color scale (so that the weak incident pulse shows beside the hotspot), normalized to the incident peak |
+| Shape | Two triangles (20 nm thick by default) with rounded tips on the waveguide, to scale, with gap dimension and scale bar |
+| Field: Total, Reference, Induced | A coloured plane at mid-thickness, signed square-root color scale (so that the weak incident pulse shows beside the hotspot), in V/nm |
 | Field: Enhancement | The enhancement estimate on a sequential square-root scale (no time dependence) |
 | Charges | The sign of the tip charges, with + and −, from the sign of the local field |
 
@@ -123,11 +124,13 @@ The field is an analytic estimate (a Gaussian hotspot over a travelling wave), n
 
 ### 3.3 Charts and comparison
 
-- **Pulse:** incident and local waveform; forward and reverse emission below, on the same time axis.
-- **CEP response:** a cosine CEP-response proxy with the selected phase marked.
+- **Pulse:** incident and local field in V/nm; below, on the same time axis, forward emission and emission in the reverse direction (drawn downward) in µA.
+- **CEP response:** the net current against the carrier-envelope phase, with the selected phase marked, beside a **Literature check** with the values of Yang et al. [2].
 - **Spectrum:** the enhancement proxy against wavelength, with the laser spectrum (Gaussian transform limit) shaded.
-- **Ageing:** hypothetical linear sensitivity against wear, with the selected point.
-- **Design map:** enhancement over gap × wavelength; click, or use the arrows then Enter, to choose a design.
+- **Ageing:** the CEP-sensitive current against hypothetical wear, with the selected point.
+- **Design map:** enhancement or CEP-sensitive current over gap × wavelength; click, or use the arrows then Enter, to choose a design. The current map has half the resolution, is computed in the background and uses a logarithmic colour scale from 1 aA.
+
+Currents span many decades. They are written with their unit (aA to µA), and "below 1 aA" stands for anything smaller.
 
 Values can be read by pointing at a chart or focusing it and using the arrow keys. **Compare** pins the current design: charts show it as a faint dotted line and the key numbers show the difference.
 
@@ -145,13 +148,19 @@ Pin the unworn design, then set wear to 40% or 80%. The tips become rounder, the
 
 *Figure 3. Enhancement proxy versus independently selected wear, with other inputs fixed to the default design.*
 
+The phase signal does **not** follow the enhancement. The net current is a balance between half cycles of opposite sign, so weakening the field can raise it: for the default design it is 94 fA without wear, 186 fA at 20% and 12 fA at 60%. Yang et al. [2] give the same caution. The application shows this as it is.
+
+![CEP-sensitive current against wear](docs/ageing.png)
+
+*Figure 4. Ageing chart of the application for the default design: estimated CEP-sensitive current against hypothetical wear. Not a measurement or a lifetime law.*
+
 The pulse count is entered logarithmically: 9 means one billion pulses. Exposure duration is pulse count divided by repetition rate. **Increasing pulse count does not automatically increase wear.** A calibrated exposure-to-damage relationship is deliberately absent.
 
 ## 4. Experimental Mode
 
 ![Experimental Mode screenshot](docs/experimental-preview.png)
 
-*Figure 4. Mock connected workspace during a running experiment: registered geometry, predicted and mock measured current, phase dial and event log.*
+*Figure 5. Mock connected workspace during a running experiment: registered geometry, predicted and mock measured current, phase dial and event log.*
 
 ### 4.1 Set up and start an experiment
 
@@ -182,11 +191,11 @@ These defaults are demonstration settings, not physical safety limits or accepta
 
 ### 4.3 Compare the model and mock measurements
 
-The **Live** chart shows the predicted current (dashed), built from the target phase and frequency and the last calibrated sensitivity, and the mock measured current (solid), built from the injected phase, frequency and sensitivity with a small deterministic perturbation. The difference is shaded and a dial shows the phase deviation against the tolerance. Both curves are normalized, not currents in amperes. **History** shows the sensitivity at each calibration and service, with the thresholds and a timeline of events.
+The **Live** chart shows the predicted current (dashed), built from the target phase and frequency and the last calibrated sensitivity, and the mock measured current (solid), built from the injected phase, frequency and sensitivity with a small deterministic perturbation. The difference is shaded and a dial shows the phase deviation against the tolerance. Both curves are currents: a cosine whose amplitude is the estimated CEP-sensitive current of the registered design, scaled by the sensitivity, with a perturbation of 1.5% of that amplitude on the measured one. Both leave out the phase offset of the emission itself, taken as part of the mock phase reference. If the amplitude is below 1 aA the chart says that the pulse is too long to give a measurable phase signal. **History** shows the sensitivity at each calibration and service, with the thresholds and a timeline of events.
 
 ![Response comparison](docs/comparison.png)
 
-*Figure 5. The signal equations for an example with 100 Hz target CEO, 108 Hz mock CEO, 20° phase offset and 20% sensitivity loss, before correction or recalibration.*
+*Figure 6. Live chart of the application with 100 Hz target CEO, 108 Hz mock CEO, 20° phase offset and 20% sensitivity loss, before correction or recalibration. Mock signals.*
 
 The test bench sets the mock actual values relative to the targets. It does not estimate phase from measured current. When an error exceeds its tolerance, the next running second sets both actual values to their targets and logs the value before, the target, the command and the value after. This is an idealized state transition, not a physical feedback controller with actuator dynamics.
 
@@ -214,7 +223,7 @@ CEP (carrier-envelope phase) specifies the phase of the carrier relative to the 
 
 ![CEP waveform](docs/cep-waveform.png)
 
-*Figure 6. Analytical Gaussian-envelope waveform used by the application, with different CEP values and the same envelope. This is not a measured laser pulse.*
+*Figure 7. Analytical Gaussian-envelope waveform used by the application, with different CEP values and the same envelope. This is not a measured laser pulse.*
 
 ### 5.2 CEO and pulse trains
 
@@ -258,7 +267,7 @@ Because emission depends strongly on field strength, a few strong half cycles ma
 
 ![Directional emission](docs/emission.png)
 
-*Figure 7. Implemented sixth-power proxy, evaluated at zero hypothetical wear. It illustrates temporal localization and direction, not a Fowler–Nordheim or quantum-transport calculation.*
+*Figure 8. Pulse chart of the application for the default design: local field and the emission estimated from it with the elementary Fowler–Nordheim law (section 6). It illustrates temporal localization and direction; it is not a quantum-transport calculation.*
 
 ### 5.6 From charge transfer to phase-sensitive photocurrent
 
@@ -283,7 +292,7 @@ Our distinction is therefore:
 
 ## 6. How the prototype computes its outputs
 
-The following equations document the actual code (`src/physics/proxy.ts`, `src/adapters/mock.ts`), rather than proposed physics models. Numerical coefficients are arbitrary demonstration constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
+The following equations document the actual code (`src/physics/proxy.ts`, `src/physics/emission.ts`, `src/adapters/mock.ts`), rather than proposed physics models. The coefficients of the geometry, resonance, enhancement and field map are arbitrary demonstration constants; those of the emission law are physical constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
 
 ### Geometry and resonance proxies
 
@@ -296,66 +305,103 @@ res = 780 + 1.7*L + 1.8*g + metalOffset + 70*s
 metalOffset = {Au: 0, Ag: -110, Cu: 55, Al: -210}
 ```
 
-The enhancement and excitation amplitude proxies are:
+The enhancement proxy is:
 
 ```text
 enh = 1 + 24*sqrt(10/g)*exp(-r/25)*abs(cos(pol))
           / (1 + ((lambda-res)/170)^2) * (1-0.5*s)
-amp = sqrt(energy/190 * 10/duration)
-a = amp*enh/25
 ```
 
-Here `pol` is converted to radians. The amplitude scaling assumes unchanged coupling and effective mode area; it is dimensionless, not an absolute electric field. The resonance spectrum is constructed as a Lorentzian-like curve centered on `res`, with a fixed 170 nm half-width parameter. The metal offsets and geometric coefficients do not come from fitting experimental data.
+Here `pol` is converted to radians. The resonance spectrum is constructed as a Lorentzian-like curve centered on `res`, with a fixed 170 nm half-width parameter. The metal offsets and geometric coefficients do not come from fitting experimental data.
 
-### Waveform and response
+### Field and waveform
 
 ```text
+incidentPeak = 1.4 * sqrt(energy/190 * 10/duration)                 V/nm
 wave(t, phi) = exp(-2*ln(2)*t^2/duration^2)
                * cos(2*pi*299.792458/lambda*t + phi)
-local(t) = a*wave(t, CEP)
-forward(t) = max(local(t), 0)^6
-reverse(t) = -max(-local(t), 0)^6
-modelCEP(phi) = a*cos(phi)
+incident(t)  = incidentPeak * wave(t, CEP)                          V/nm
+local(t)     = incidentPeak * enh * wave(t, CEP)                    V/nm
 ```
 
-All phase arguments in these expressions are in radians. The Gaussian amplitude envelope corresponds to the intensity FWHM input. The CEP-response proxy is an independent cosine, not the integral of the emission proxy. There is no electron trajectory or charge-collection solver. The Modeling Mode sensitivity chart uses `100*(1-0.65*s)`, another independent illustrative relationship. The default wear is 0. The code returns forward and reverse emission as non-negative values; the chart draws reverse below the axis.
+The anchor is Yang et al. [2]: 190 pJ and 10 fs give 2.6e11 W/cm², that is 1.4 V/nm. Intensity scales as energy over duration, which assumes that waveguide coupling and mode area equal that reference. All phase arguments are in radians. The Gaussian amplitude envelope corresponds to the intensity FWHM input.
+
+### Emission
+
+Elementary Fowler–Nordheim current density for a field `F` (V/nm) that pulls electrons out of a surface [5]:
+
+```text
+J(F) = (A/phi) * (F*1e9)^2 * exp(-B*phi^1.5/F)    A/m^2, for F > 0; 0 otherwise
+A = 1.541434e-6 A eV V^-2        B = 6.830890 eV^-1.5 V nm^-1
+phi (eV) = {Au: 5.1, Ag: 4.26, Cu: 4.65, Al: 4.28}
+```
+
+The work functions are polycrystalline values from H. B. Michaelson, *J. Appl. Phys.* **48**, 4729 (1977). The emitting area is `pi * r * thickness`, with the effective tip radius.
+
+```text
+forward(t)  = J(local(t)) * area          shown in µA
+reverse(t)  = J(-local(t)) * area         shown in µA
+I(phi)      = rep * integral over the pulse of [J(F) - J(-F)] * area dt      pA, F = local field at CEP phi
+CEP-sensitive current = first harmonic of I(phi) over 32 phases              pA
+total current         = rep * charge of both directions, averaged over phi   pA
+share                 = CEP-sensitive current / total current
+```
+
+The integral runs over ±1.5 pulse durations in steps of a twentieth of an optical period. The CEP-sensitive current converges with that step; the current at a single phase (CEP response chart) shows a numerical ripple from about 15 fs on, up to about 18% of the amplitude there, where the signal is below 0.1 fA.
+
+Assumptions: quasi-static emission, no image-charge correction, no space charge, every emitted electron collected by the other tip, no transport. Above a local peak field of `phi^2/1.44` V/nm the result carries the note "Beyond the range where this simple law is reliable"; the default design (30 V/nm for gold) is already beyond it. Wear acts on gap, radius and the enhancement proxy; the Ageing chart repeats this calculation for 51 wear values. The default wear is 0.
+
+### Comparison with the literature
+
+With an enhancement of 15, 190 pJ, gold and a 4 nm radius, the formulas above give:
+
+| Duration | CEP-sensitive current | Share of total |
+|---|---|---|
+| 5 fs | 78.8 pA | 19% |
+| 6 fs | 21.2 pA | 7% |
+| 10 fs | 0.102 pA | 0.09% |
+| 15 fs | 0.0003 pA | below 0.001% |
+
+Yang et al. [2] report at 10 fs a CEP-sensitive current of 1.3 pA per pair, then 0.36 pA after degradation, and a share between 1e-4 and 1e-5. The estimate is therefore **4 to 13 times low in current and about 10 times high in share, or more**. Their device is different (an array of pairs on glass). This is a plausible order of magnitude, **not a validation**. The default design of the application has an enhancement of 21.4 and gives 0.094 pA and 1.1e-4 at 10 fs.
 
 ### Field map
 
-On a 161 × 121 grid over 640 × 480 nm centred on the gap, normalized to the incident peak, with `g` and `r` the effective gap and tip radius:
+On a 161 × 121 grid over 640 × 480 nm centred on the gap, in V/nm, with `g` and `r` the effective gap and tip radius and `E0` the incident peak:
 
 ```text
 G = exp(-(x/sx)^2 - (y/sy)^2),   sx = g/2 + r,   sy = g/2 + 2r
-reference   = amp * wave(t - y/299.792458, CEP)
-induced     = (enh - 1) * amp * wave(t, CEP) * G
+reference   = E0 * wave(t - y/299.792458, CEP)
+induced     = (enh - 1) * E0 * wave(t, CEP) * G
 total       = reference + induced
-enhancement = 1 + (enh - 1) * G
+enhancement = 1 + (enh - 1) * G                      (no unit)
 ```
 
 ### Experimental signals and state
 
+`I_cep` is the CEP-sensitive current of the registered design at zero wear.
+
 ```text
-predicted(t_ms)    = a*referenceSensitivity/100
+predicted(t_ms)    = I_cep*referenceSensitivity/100
                      * cos(2*pi*targetCEO*t_ms/1000 + targetCEP)
-mockMeasured(t_ms) = a*sensitivity/100
+mockMeasured(t_ms) = I_cep*sensitivity/100
                      * cos(2*pi*actualCEO*t_ms/1000 + actualCEP)
-                     + 0.015*sin(17*t_ms)
+                     + 0.015*I_cep*sin(17*t_ms)
 degradation        = 100 - sensitivity
 residual           = 100 * RMS(mockMeasured - predicted) / RMS(predicted),  t_ms in 0..40
 ```
 
-`a` is computed from the registered design with zero wear. Phase errors are wrapped to [−180°, 180°). On a running tick the code checks critical health first, then calibration conditions (requested, interval reached, or sensitivity more than five points from the reference), then control tolerances; a tick that calibrates does not correct. An eligible correction assigns the actual CEO and CEP to their targets. A running tick adds the repetition rate in Hz to the recorded pulses; elapsed time counts ticks, not precise hardware time. A paused or stopped session does not accumulate exposure.
+Both signals omit the phase of the first harmonic of the emission, taken as part of the mock phase reference. Sensitivity stays an abstract functional ratio: it is not derived from the emission. Phase errors are wrapped to [−180°, 180°). On a running tick the code checks critical health first, then calibration conditions (requested, interval reached, or sensitivity more than five points from the reference), then control tolerances; a tick that calibrates does not correct. An eligible correction assigns the actual CEO and CEP to their targets. A running tick adds the repetition rate in Hz to the recorded pulses; elapsed time counts ticks, not precise hardware time. A paused or stopped session does not accumulate exposure.
 
 ## 7. Architecture and data management
 
 ![Four-layer architecture](docs/architecture.png)
 
-*Figure 8. Conceptual four-layer design and mock physical data/control interfaces. These are logical layers inside one local application, not separate deployed services.*
+*Figure 9. Conceptual four-layer design and mock physical data/control interfaces. These are logical layers inside one local application, not separate deployed services.*
 
 | Layer | Current implementation | Future implementation |
 |---|---|---|
 | Presentation | HTML/CSS workspace, Three.js view, Canvas charts | Quantitative field views, real data plots |
-| Application | TypeScript physics proxies and state machine | FDTD, emission and transport models, phase estimation, constrained control |
+| Application | TypeScript physics proxies, Fowler–Nordheim emission estimate and state machine | FDTD, corrected emission and transport models, phase estimation, constrained control |
 | Integration | Mock adapter producing predicted and measured current | Instrument drivers, data acquisition, synchronization and authenticated control |
 | Data | Validated browser localStorage and JSON files | Versioned database, measurement files, numerical field arrays |
 
@@ -367,13 +413,13 @@ The twin runs two loops: the reference response is recomputed when the design or
 |---|---|
 | `src/main.ts` | Wiring: store, one-second tick, views |
 | `src/state.ts` | Application state, saving, mode and antenna changes |
-| `src/physics/` | Pure formulas: geometry, resonance, enhancement, waveforms, field map (`proxy.ts`) |
+| `src/physics/` | Pure formulas: geometry, resonance, enhancement, waveforms, field map (`proxy.ts`), electron emission (`emission.ts`) |
 | `src/twin/` | Experimental state machine (`session.ts`) and test bench presets (`bench.ts`) |
 | `src/adapters/mock.ts` | Predicted and mock measured current, residual |
 | `src/storage/records.ts` | Records and preferences, validation, design files |
 | `src/scene/` | 3D antenna, colour scales, electrons, introduction stops |
 | `src/charts/` | Drawing helper, one file per chart, tabs and comparison |
-| `src/ui/` | Page frame, twin loop, settings, primary action, test bench, File menu, explanations, log |
+| `src/ui/` | Page frame, twin loop, settings, primary action, test bench, File menu, explanations, log, number formats |
 | `src/onboarding/` | Introduction, missions and their panel, glossary |
 | `tests/`, `e2e/` | Unit tests and browser tests |
 
@@ -383,7 +429,7 @@ The twin runs two loops: the reference response is recomputed when the design or
 
 Antenna records are stored under the browser key `phz-assets-v2`, one per ID. A record holds `id`, `design`, `sensitivity`, `refSensitivity`, `safePause`, `warned`, `totalPulses`, `corrections`, `controls` (targets, tolerances, thresholds, calibration interval), the calibration and service `history`, and the last 100 `events`. Entries carry a timestamp and the provenance `mock`.
 
-A record is saved on every state change, new event and change of settings, and at least every ten running seconds. Leaving Experimental Mode or switching antenna stops the experiment and saves. A stored Safe Pause is never overwritten except by a service. The TRAINING antenna of the missions is never stored. Records that cannot be read are ignored and the application still starts; a damaged log entry is dropped without losing its record.
+A record is saved on every state change, new event and change of settings, and at least every ten running seconds. Leaving Experimental Mode or switching antenna stops the experiment and saves. A stored Safe Pause is never overwritten except by a service. The TRAINING antenna of the missions is never stored. Records that cannot be read are ignored and the application still starts; a damaged log entry is dropped without losing its record. Records and design files saved before the metal thickness existed load with 20 nm.
 
 The current Modeling design, the open **More settings** blocks and whether the introduction was seen are stored separately under `phz-prefs-v1`. The key of the first prototype, `phz-assets-v1`, is neither read nor removed.
 
@@ -412,6 +458,8 @@ Use these scenarios to demonstrate observable behaviour. They show how the softw
 | Polarization | Laser step, More settings: compare 0° and 90° | Enhancement approaches its baseline of 1 |
 | Optical phase | Pulse chart: change CEP from 0° to 180° | Carrier sign reverses within the same envelope |
 | Wear | Compare 0% and 80% | Gap and tip radius increase; field and spectrum change |
+| Short pulse | Laser step: set Duration to 6 fs, open the CEP response | The phase signal grows from femtoamperes to tens of picoamperes |
+| Wear on the phase signal | Ageing chart, default design | The current rises before it falls |
 | Exposure independence | Raise log10 pulse count from 9 to 12 | Exposure time changes; nothing else does |
 | Tolerance | Connect, start, **Small phase drift** | No correction |
 | Automatic control | **Frequency drift** while running | Correction on the next second, logged with before, target, command and after |
@@ -422,7 +470,7 @@ Use these scenarios to demonstrate observable behaviour. They show how the softw
 | Wrong import | File, Import design, with an invalid file | Refused with the faulty field; design unchanged |
 | Persistence | Stop, export the record, reload | Record recovered if storage is permitted |
 
-Automated checks cover the formulas against recorded values of the first prototype, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
+Automated checks cover the geometry formulas against recorded values of the first prototype, the emission against separately computed values, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
 
 For the future physical implementation, validation should include mesh/time-step convergence, measured optical constants, comparison to independent optical and electrical experiments, noise and phase-ambiguity characterization, reference-based calibration, controller stability, lost-connection handling, hardware interlocks and safe shutdown confirmation.
 
@@ -430,17 +478,18 @@ For the future physical implementation, validation should include mesh/time-step
 
 The application demonstrates a two-mode workflow, not an experimentally validated digital twin. In particular:
 
-- There is no optical propagation solver, Maxwell solver, plasmon eigenmode calculation, quantitative tunnelling model or transport simulation. The 3D field is an analytic estimate drawn on a plane.
-- Material selection is a resonance-offset proxy, not a model of material degradation or temperature-dependent dispersion.
+- There is no optical propagation solver, Maxwell solver, plasmon eigenmode calculation or transport simulation. The 3D field is an analytic estimate drawn on a plane.
+- Emission is a quasi-static elementary Fowler–Nordheim estimate: no image charge, no space charge, full collection, one work function per metal, waveguide coupling and mode area assumed equal to Yang et al. [2]. At the default design it is already beyond the range where this simple law is reliable. Currents in V/nm and pA inherit the heuristic enhancement: they are estimates, not predictions of a device.
+- Material selection is a resonance-offset proxy and a work function, not a model of material degradation or temperature-dependent dispersion.
 - No pulse-count-to-damage law, thermal model or remaining-useful-life estimate is implemented.
 - Phase and health are independently injected variables; the real inverse problem is unresolved. A single current observable can confound phase, sensitivity and excitation changes.
 - Automatic correction is idealized and assumes perfect actuation. Actual control must use verified reference signals, valid calibration, bounded control authority and hardware safety interlocks. The application is not suitable for connection to a real laser.
 - Safe Pause stops the mock tick; it does not confirm that physical emission ceased. A real system needs independent safety mechanisms and fail-safe behaviour even if the application or connection fails.
-- Fields and currents are normalized, not in V/nm or pA.
-- The mock measurement adds a fixed perturbation, so a design with a very weak response shows a large residual even without any drift.
+- Long pulses give a phase signal far below anything measurable (about 1e-9 pA at 30 fs); the Experimental mock still shows it, with a message.
+- The CEP response curve ripples numerically from about 15 fs on (section 6).
 - The 3D frame rate has been measured on a discrete graphics card, not on integrated graphics.
 
-Suggested development order: replace the proxy emission with a Fowler–Nordheim calculation, then the proxy field with a validated electromagnetic solver; design an instrument adapter and synchronized phase estimator; validate functional health estimation independently; implement a bounded hardware control loop and interlocks; move persistence to a versioned storage backend. Keep the two user modes and the established rectangular scientific workspace.
+Suggested development order: replace the proxy field with a validated electromagnetic solver; compare the emission with measurements and add its corrections; design an instrument adapter and synchronized phase estimator; validate functional health estimation independently; implement a bounded hardware control loop and interlocks; move persistence to a versioned storage backend. Keep the two user modes and the established rectangular scientific workspace.
 
 ## 10. Scientific references
 
