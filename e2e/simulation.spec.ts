@@ -149,9 +149,9 @@ test('spectrum, ageing, key numbers and design map keep estimates and simulation
   await simulated(page)
   await expect(page.locator('.metrics')).toContainText(/vs reference -\d+\.\d\d×/)
   await page.getByRole('tab', { name: 'Ageing' }).click()
-  await expect(page.getByText('Quick estimate. Hypothetical wear. The signal can rise before it falls.')).toBeVisible()
+  await expect(page.getByText('Interpolated from 2D simulations. Hypothetical wear. The signal does not fall steadily.')).toBeVisible()
   await page.getByRole('tab', { name: 'Design map' }).click()
-  await expect(page.getByText('Quick formula. May disagree with the simulation.')).toBeVisible()
+  await expect(page.getByText('Interpolated from 2D simulations, extrapolated under 5 nm. Pick a design to simulate it.')).toBeVisible()
 })
 
 test('Experimental simulates the registered antenna when it is opened, and not at each tick', async ({ page }) => {

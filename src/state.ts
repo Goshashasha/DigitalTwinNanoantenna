@@ -78,25 +78,50 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
 
   let waiting: ReturnType<typeof setTimeout> | undefined
   let inFlight: SimState | null = null // the run in progress, also while another design is on screen
+  let next = false // the design on screen waits for the run of the reference to end
+  const pinnedKey = () => (state.mode === 'modeling' && state.pinned ? keyOf(state.pinned.design, state.pinned.scenario.wear) : null)
+  /** Once the design on screen is settled, simulates a reference that only has an estimate. */
+  const completePinned = () => {
+    const { pinned, sim } = state
+    if (!pinned || pinnedKey() === null || pinnedKey() === sim.key || kept(state, pinned.design, pinned.scenario.wear)) return
+    const mesh = draftMesh(pinned.design, pinned.scenario.wear)
+    if (mesh !== null && sim.status !== 'running' && sim.status !== 'idle' && !inFlight && waiting === undefined)
+      run(pinned.design, pinned.scenario.wear, mesh, null)
+  }
   const schedule = () => {
     clearTimeout(waiting)
     waiting = setTimeout(() => {
       waiting = undefined
       const { status } = state.sim
       const mesh = meshOf(state)
-      if (mesh !== null && (status === 'idle' || status === 'failed')) run(mesh, null)
+      if (mesh === null || (status !== 'idle' && status !== 'failed')) return
+      // the reference is being simulated: the design on screen comes right after
+      if (inFlight && inFlight.key === pinnedKey() && inFlight.key !== state.sim.key) { next = true; return }
+      run(...shown(state), mesh, null)
     }, WAIT_MS)
   }
-  function run(dx: number, draftEnhancement: number | null) {
-    const key = state.sim.key
-    const [design, wear] = shown(state)
+  function run(design: Design, wear: number, dx: number, draftEnhancement: number | null) {
+    const key = keyOf(design, wear)
     inFlight = null
+    next = false
     jobs?.request(design, { wear, pulses: 0 }, dx, (e) => {
       const running: SimState | null = e.status === 'running'
         ? { key, status: 'running', progress: e.progress, dx: null, draftEnhancement } : null
       inFlight = running
-      if (state.sim.key !== key) return // another design is on screen: the result only goes to the cache
-      if (!running) return store.set({ sim: { ...simState(state), ...(e.status === 'failed' ? { status: e.status, reason: e.reason, progress: 0, draftEnhancement: null } : {}) } })
+      if (state.sim.key !== key) { // another design is on screen: the result only goes to the cache
+        if (running) return
+        if (key === pinnedKey() && e.status === 'done') store.set({ sim: { ...state.sim } }) // the views read the reference again
+        if (next) { next = false; schedule() }
+        return
+      }
+      if (!running) {
+        const settled = simState(state)
+        // after a failed refinement the draft stays, and Refine can be tried again
+        const failed = e.status === 'failed' ? { status: settled.status === 'done' ? settled.status : e.status, reason: e.reason } : {}
+        store.set({ sim: { ...settled, ...failed } })
+        if (e.status === 'done') completePinned()
+        return
+      }
       // small steps would redraw every view dozens of times a second
       if (state.sim.status === 'running' && e.progress - state.sim.progress < 0.05) return
       store.set({ sim: whileRunning(state, running) })
@@ -113,7 +138,7 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
       return
     }
     // a new value stops the run of the old one; another antenna or mode lets it end, for the cache
-    if (inFlight && state.mode === prev.mode && state.session.record.id === prev.session.record.id) {
+    if (inFlight && inFlight.key !== pinnedKey() && state.mode === prev.mode && state.session.record.id === prev.session.record.id) {
       jobs!.cancel()
       inFlight = null
     }
@@ -127,6 +152,7 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
       const prev = state
       state = { ...state, ...patch }
       if ((['design', 'scenario', 'mode', 'session'] as const).some((k) => state[k] !== prev[k])) follow(prev)
+      if (state.pinned && state.pinned !== prev.pinned) completePinned()
       if (state.mission !== prev.mission) movedOn = false
       else if (state.mission?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
       if ((['design', 'scenario', 'moreOpen', 'introSeen', 'mission'] as const).some((k) => state[k] !== prev[k]))
@@ -160,7 +186,7 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
       const { status, dx } = state.sim
       if (status !== 'done' || dx === null || dx <= REFINED) return
       const draftEnhancement = activeResult(state).enhancement
-      run(REFINED, draftEnhancement)
+      run(...shown(state), REFINED, draftEnhancement)
     },
     save(r, serviced) {
       const saved = saveRecord(storage, r, { serviced })
@@ -189,7 +215,7 @@ const shown = (s: AppState): [Design, number] =>
   s.mode === 'experimental' ? [s.session.record.design, 0] : [s.design, s.scenario.wear]
 
 const cache = new WeakMap<Design, Map<number, PhysicsResult>>()
-/** The quick formulas, whatever has been simulated. */
+/** The instant estimate, whatever has been simulated. */
 export function estimateResult(design: Design, wear: number): PhysicsResult {
   const byWear = cache.get(design) ?? new Map<number, PhysicsResult>()
   cache.set(design, byWear)
@@ -209,6 +235,8 @@ function simulatedResult(design: Design, wear: number, data: SimData): PhysicsRe
 }
 
 const draftMesh = (design: Design, wear: number) => meshFor(effectiveGeometry(design, { wear, pulses: 0 }).gap)
+/** Identifies the simulation of a design, whatever the mesh of its latest run. */
+const keyOf = (design: Design, wear: number) => simKey(design, { wear, pulses: 0 }, draftMesh(design, wear) ?? 0)
 const meshOf = (s: AppState) => draftMesh(...shown(s))
 
 /** The runs kept for a design, the refined mesh first. */

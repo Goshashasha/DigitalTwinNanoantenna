@@ -31,7 +31,7 @@ test('every term is reachable by keyboard from the All terms list', async ({ pag
 
 test('the explanation follows the state', async ({ page }) => {
   await holdSimulation(page)
-  await expect(page.locator('.sentences')).toContainText('tuned')
+  await expect(page.locator('.sentences')).toContainText('at or beyond 1800 nm')
   await mode(page, 'Experimental')
   await expect(page.locator('.sentences')).toContainText('Connect antenna')
 })

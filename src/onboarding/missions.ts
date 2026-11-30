@@ -10,7 +10,7 @@ const step = (target: string, text: string, done: MissionStep['done']): MissionS
 const status = (s: AppState) => s.session.status
 const worn = (s: AppState) => degradation(s.session) >= s.session.record.controls.warn
 const SETTLED: AppState['sim']['status'][] = ['done', 'unavailable', 'failed']
-const tuned = (s: AppState) => { const r = activeResult(s); return r.spectrum(s.design.lambda) >= 0.95 * r.spectrum(r.resonance) }
+const tuned = (s: AppState) => { const r = activeResult(s), best = r.spectrum(r.resonance); return best > 0 && r.spectrum(s.design.lambda) >= 0.95 * best }
 
 const connect = step('primary', 'Connect the antenna with the main button, bottom left.', (s) => status(s) === 'ready')
 const start = step('primary', 'Start the experiment with the same button.', (s) => status(s) === 'running')

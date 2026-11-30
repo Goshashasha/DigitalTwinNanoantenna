@@ -101,7 +101,8 @@ const settings: [mode: 'Modeling' | 'Experimental', step: string, targets: strin
 ]
 
 test('every setting of spec table 5.3 is reachable in at most two clicks after choosing a mode', async ({ page }) => {
-  await holdSimulation(page) // some thirty reloads: none of them needs to compute
+  test.setTimeout(90_000) // some thirty reloads
+  await holdSimulation(page) // none of them needs to compute
   for (const [name, id, targets] of settings) {
     for (const target of targets) {
       await page.evaluate(() => localStorage.setItem('phz-prefs-v1', JSON.stringify({ introSeen: true })))

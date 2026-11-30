@@ -63,7 +63,7 @@ export function simPanel(s: AppState): SimPanel {
   return {
     provenance: r.provenance.field,
     progress: running ? progress : null,
-    reason: status === 'unavailable' || status === 'failed' ? reason ?? null : null,
+    reason: running ? null : reason ?? null,
     refine: running && draft !== null ? 'busy' : status === 'done' && dx !== null && dx > REFINED ? 'ready' : 'none',
     refined: status === 'done' && dx === REFINED && draft !== null
       ? `Refined: ${r.enhancement.toFixed(2)}× (draft ${draft.toFixed(2)}×, ${percent().toFixed(1)} % difference)` : null,

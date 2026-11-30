@@ -4,7 +4,7 @@
 
 Digital Twin Technologies · Petahertz electronics · Strong-field nano-optics
 
-> **Research demonstrator, not a validated simulator or instrument controller.** The field around the antenna comes from a two-dimensional solver that has **not been validated**; the quick estimates, currents, experimental signals, calibration results and control actions in this version are synthetic or heuristic. No actual laser or measurement instrument is connected. The application must not be used to operate a real laser or make physical maintenance decisions.
+> **Research demonstrator, not a validated simulator or instrument controller.** The field around the antenna comes from a two-dimensional solver that has **not been validated**; the instant estimates, currents, experimental signals, calibration results and control actions in this version are synthetic or heuristic. No actual laser or measurement instrument is connected. The application must not be used to operate a real laser or make physical maintenance decisions.
 
 ## Contents
 
@@ -77,7 +77,7 @@ The interface is a dark desktop layout designed at 1440 × 900, with rectangular
 | Right panel | **What this means** (plain sentences and term definitions), key numbers, active mission, event log |
 | Footer | "Synthetic data. No hardware connected." |
 
-Every result carries a provenance badge: **Estimated** (quick formula), **Simulated, 2D, unvalidated** (field solver) or **Mock measured**. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition.
+Every result carries a provenance badge: **Estimated** (interpolated in a table of simulations), **Simulated, 2D, unvalidated** (field solver) or **Mock measured**. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition.
 
 ## 3. Modeling Mode
 
@@ -87,7 +87,7 @@ Every result carries a provenance badge: **Estimated** (quick formula), **Simula
 
 ### 3.1 Configure a virtual design
 
-Select a loop step, then change a number or its slider. Views update immediately with a quick estimate; once the control is released (a slider let go, or a typed number confirmed with Enter or by leaving the field), the field around the antenna is simulated and replaces it (section 3.2). While a typed value is outside the accepted range the last valid value stays in use; leaving the field, or pressing Escape, then restores the value it had before you edited it. In Experimental, targets, tolerances and thresholds apply when the entry is finished (Enter or leaving the field) or the slider is released, so that intermediate digits never act on a running experiment.
+Select a loop step, then change a number or its slider. Views update immediately with an instant estimate; once the control is released (a slider let go, or a typed number confirmed with Enter or by leaving the field), the field around the antenna is simulated and replaces it (section 3.2). While a typed value is outside the accepted range the last valid value stays in use; leaving the field, or pressing Escape, then restores the value it had before you edited it. In Experimental, targets, tolerances and thresholds apply when the entry is finished (Enter or leaving the field) or the slider is released, so that intermediate digits never act on a running experiment.
 
 | Input | Where | Default | Allowed range / options |
 |---|---|---:|---|
@@ -106,7 +106,7 @@ Select a loop step, then change a number or its slider. Views update immediately
 | Wear | Antenna, Ageing scenario | 0% | 0–100% |
 | log10 pulse count | Ageing scenario, More settings | 9 | 0–14 |
 
-Metal selection changes the optical constants of the simulation (a Drude fit, section 6), the work function used for the emission, an empirical resonance offset of the quick formulas and the displayed colour. The thickness changes the emitting area and the 3D shape, not the 2D field. The surrounding index acts on the simulation only. **Reset design** restores the defaults.
+Metal selection changes the optical constants of the simulation (a Drude fit, section 6), the work function used for the emission and the displayed colour. The thickness changes the emitting area and the 3D shape, not the 2D field. The surrounding index acts on the simulation only: the table is for 1.27. **Reset design** restores the defaults.
 
 The **File** menu exports the design, imports a design file (validated field by field, refused with the reason), and registers the current design as a new antenna for Experimental Mode.
 
@@ -137,19 +137,19 @@ The light travels in the waveguide at a right angle to the antenna axis, with th
 
 - **Pulse:** incident and local field in V/nm; below, on the same time axis, forward emission and emission in the reverse direction (drawn downward) in µA.
 - **CEP response:** the net current against the carrier-envelope phase, with the selected phase marked, beside a **Literature check** with the values of Yang et al. [2].
-- **Spectrum:** the enhancement against wavelength from 700 to 1800 nm (simulated, or the quick formula), with the laser spectrum (Gaussian transform limit) shaded. **What this means** says how close the laser is to the best response; the antenna counts as tuned from 95%.
-- **Ageing:** the CEP-sensitive current against hypothetical wear, with the selected point. Always a quick estimate, curve and points alike.
-- **Design map:** enhancement or CEP-sensitive current over gap × wavelength; click, or use the arrows then Enter, to choose a design. The current map has half the resolution, is computed in the background and uses a logarithmic colour scale from 1 aA. It uses the quick formula, which **may disagree with the simulation**, in particular on the resonance (section 6).
+- **Spectrum:** the enhancement against wavelength from 700 to 1800 nm (simulated, or interpolated in the table of simulations), with the laser spectrum (Gaussian transform limit) shaded. **What this means** says how close the laser is to the best response; the antenna counts as tuned from 95%.
+- **Ageing:** the CEP-sensitive current against hypothetical wear, with the selected point. Always an estimate, curve and points alike.
+- **Design map:** enhancement or CEP-sensitive current over gap × wavelength; click, or use the arrows then Enter, to choose a design. The current map has half the resolution, is computed in the background and uses a logarithmic colour scale from 1 aA. It is interpolated in the table of simulations (section 6), and extrapolated under a 5 nm gap.
 
 Currents span many decades. They are written with their unit (aA to µA), and "below 1 aA" stands for anything smaller.
 
-Values can be read by pointing at a chart or focusing it and using the arrow keys. **Compare** pins the current design: charts show it as a faint dotted line and the key numbers show the difference. The pinned design is shown simulated when its result is still in memory, estimated otherwise. If only one of the two is simulated, its line is named after its kind ("Reference, estimated") and the key numbers say **not comparable** instead of giving a difference. To compare two simulations, press Compare once the first one has ended.
+Values can be read by pointing at a chart or focusing it and using the arrow keys. **Compare** pins the current design: charts show it as a faint dotted line and the key numbers show the difference. The pinned design is shown simulated when its result is still in memory, estimated otherwise. If only one of the two is simulated, its line is named after its kind ("Reference, estimated") and the key numbers say **not comparable** instead of giving a difference. A pinned design that only has an estimate is simulated once the design on screen is settled.
 
 The signed reverse emission curve denotes direction, not a negative emission probability.
 
 ![Resonance curves](docs/resonance.png)
 
-*Figure 2. Curves reproduced from the quick formulas (not from the simulation) for Au, 220 nm length, 10 nm initial gap, 4 nm initial radius, 1177 nm excitation, and zero polarization angle. Wear shifts the illustrative resonance and reduces its amplitude. Not measured spectra.*
+*Figure 2. Enhancement in the table of 2D simulations for five antenna lengths (gold, 10 nm gap, 4 nm radius, index 1.27). Unvalidated, not measured spectra.*
 
 ### 3.4 Study hypothetical wear and pulse exposure
 
@@ -157,9 +157,9 @@ Pin the unworn design, then set wear to 40% or 80%. The tips become rounder, the
 
 ![Wear response](docs/wear-enhancement.png)
 
-*Figure 3. Quick-formula enhancement versus independently selected wear, with other inputs fixed to the default design. A simulation lets wear act through the effective gap and tip radius only.*
+*Figure 3. Enhancement at 1177 nm against wear, in the same table. Wear acts through the effective gap and tip radius only.*
 
-The phase signal does **not** follow the enhancement. The net current is a balance between half cycles of opposite sign, so weakening the field can raise it: in the quick estimate of the Ageing chart, the default design gives 94 fA without wear, 186 fA at 20% and 12 fA at 60%. Yang et al. [2] give the same caution. The application shows this as it is.
+The phase signal does **not** follow the enhancement. The net current is a balance between half cycles of opposite sign, so weakening the field can raise it: in the Ageing chart, the default design gives 106 fA without wear, 1 fA at 60% and 25 fA at 100%, and with a 6 nm gap the signal goes from 16 fA to 152 fA at 20%. Yang et al. [2] give the same caution. The application shows this as it is.
 
 ![CEP-sensitive current against wear](docs/ageing.png)
 
@@ -202,7 +202,7 @@ These defaults are demonstration settings, not physical safety limits or accepta
 
 ### 4.3 Compare the model and mock measurements
 
-The **Live** chart shows the predicted current (dashed), built from the target phase and frequency and the last calibrated sensitivity, and the mock measured current (solid), built from the injected phase, frequency and sensitivity with a small deterministic perturbation. The difference is shaded and a dial shows the phase deviation against the tolerance. Both curves are currents: a cosine whose amplitude is the estimated CEP-sensitive current of the registered design (from its simulated field once available, from the quick formula until then), scaled by the sensitivity, with a perturbation of 1.5% of that amplitude on the measured one. Both leave out the phase offset of the emission itself, taken as part of the mock phase reference. If the amplitude is below 1 aA the chart says that the pulse is too long to give a measurable phase signal. **History** shows the sensitivity at each calibration and service, with the thresholds and a timeline of events.
+The **Live** chart shows the predicted current (dashed), built from the target phase and frequency and the last calibrated sensitivity, and the mock measured current (solid), built from the injected phase, frequency and sensitivity with a small deterministic perturbation. The difference is shaded and a dial shows the phase deviation against the tolerance. Both curves are currents: a cosine whose amplitude is the estimated CEP-sensitive current of the registered design (from its simulated field once available, from the instant estimate until then), scaled by the sensitivity, with a perturbation of 1.5% of that amplitude on the measured one. Both leave out the phase offset of the emission itself, taken as part of the mock phase reference. If the amplitude is below 1 aA the chart says that the pulse is too long to give a measurable phase signal. **History** shows the sensitivity at each calibration and service, with the thresholds and a timeline of events.
 
 ![Response comparison](docs/comparison.png)
 
@@ -303,11 +303,11 @@ Our distinction is therefore:
 
 ## 6. How the prototype computes its outputs
 
-The following equations document the actual code (`src/physics/fdtd.ts` and `simulated.ts` for the simulation, `proxy.ts` for the quick formulas, `emission.ts`, `src/adapters/mock.ts`), rather than proposed physics models. The coefficients of the quick formulas (resonance, enhancement, field map) are arbitrary demonstration constants; those of the Drude fits and of the emission law are physical constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
+The following equations document the actual code (`src/physics/fdtd.ts` and `simulated.ts` for the simulation, `atlas.ts` and `proxy.ts` for the instant estimate, `emission.ts`, `src/adapters/mock.ts`), rather than proposed physics models. The wear law and the drawn hot spot of the instant estimate are demonstration choices; the enhancement comes from simulations, and the constants of the Drude fits and of the emission law are physical constants. Length inputs are in nm, time in fs, energy in pJ and angles in degrees unless converted to radians.
 
 ### Simulated field: 2D FDTD
 
-**What is solved.** Maxwell's equations in the plane of the antenna: in-plane electric field (Ex, Ey), out-of-plane magnetic field, on a Yee grid, time step `0.99 * dx / (c*sqrt(2))`. The thickness direction is uniform, so this is **not** the field of a 20 nm film. The pulse enters through a total-field/scattered-field border and travels towards +y with the field along the antenna axis x; the incident pulse is carried on a 1D line with the same discretization, which gives the reference field exactly, with no reference run. Split-field absorbing layers (12 cells) surround the grid. The total-field box is the antenna plus 80 nm on each side.
+**What is solved.** Maxwell's equations in the plane of the antenna: in-plane electric field (Ex, Ey), out-of-plane magnetic field, on a Yee grid, time step `0.99 * dx / (c*sqrt(2))`. The thickness direction is uniform, so this is **not** the field of a 20 nm film. The pulse enters through a total-field/scattered-field border and travels towards +y with the field along the antenna axis x; the incident pulse is carried on a 1D line with the same discretization, which gives the reference field exactly, with no reference run. Split-field absorbing layers (12 cells) surround the grid. The total-field box is the antenna plus 80 nm on each side. The problem is symmetric about x = 0, so only one half is computed and the other is its mirror image.
 
 **Mesh.** `dx = max(2.5, min(5, gap/2))` nm, with the effective gap; no run below a 5 nm gap. Refine uses 2.5 nm. A tip radius under one cell is noted.
 
@@ -342,6 +342,7 @@ The problem is linear, so CEP, energy and polarization need no new run. No furth
 | Without metal, total − incident | below 1.7e-6 of the incident peak |
 | Arrival of the incident peak (2.4 fs of travel) | within 0.002 fs |
 | Border: 80 nm against 400 nm of padding | 0.2% of the peak or less |
+| Half grid (mirror symmetry) against the full grid | same enhancements to 4 digits |
 | Combination of the two carrier runs against a direct run at 0.7 rad | 2.2e-6 |
 | Probe enhancement at 1177 nm: Au, Ag, Cu, Al | 15.19, 15.16, 15.08, 13.92 |
 | Gap 10, 20, 30 nm | 15.19, 9.30, 6.99 |
@@ -353,40 +354,23 @@ These show that the code solves its own equations consistently. They are **not a
 
 **Mesh dependence** at the default design: 15.19 at 5 nm, 14.86 at 2.5 nm, 15.58 at 1.25 nm. Expect steps of about 5% between meshes, also when a gap change moves the mesh. A broad resonance can move by some tens of nm with the mesh (140 nm length: 1170 nm on the draft, 1140 nm refined).
 
-**Default and tuned designs**, quick estimate against simulation (10 fs, 190 pJ, 1177 nm):
+### Instant estimate: wear, resonance and enhancement
 
-| Design | Result | Enhancement | Resonance | CEP-sensitive current | Share of total |
-|---|---|---:|---:|---:|---:|
-| 220 nm (default) | estimate | 21.4 | 1172 nm | 94 fA | 1.1e-4 |
-| 220 nm (default) | simulated, 5 nm mesh | 15.2 | 1800 nm or above | 120 fA | 9.7e-4 |
-| 140 nm | estimate | 13.1 | 1036 nm | 58 fA | 1.3e-3 |
-| 140 nm | simulated, 5 nm mesh | 15.2 | 1170 nm | 90 fA | 7.9e-4 |
-
-The quick resonance formula and the solver **disagree strongly**: the Design map, the Ageing chart and the estimates shown while a run is awaited follow the formula.
-
-### Quick formulas: geometry and resonance
-
-Let `s = wear / 100`, `g0 = gap`, `r0 = radius`, and `L = length`.
+Let `s = wear / 100`, `g0 = gap`, `r0 = radius`.
 
 ```text
 g = g0 * (1 + 0.65*s)
 r = r0 + 12*s
-res = 780 + 1.7*L + 1.8*g + metalOffset + 70*s
-metalOffset = {Au: 0, Ag: -110, Cu: 55, Al: -210}
+enh = table(g, length, r, material, lambda) * abs(cos(pol))
 ```
 
-The enhancement proxy is:
+The table (`src/physics/atlas.json`) holds 550 probe runs of the solver above, for gold and an index of 1.27: 11 gaps from 5 to 100 nm, 10 lengths from 80 to 400 nm, 5 tip radii from 1 to 37 nm, 23 wavelengths from 700 to 1800 nm. Interpolation is linear in the logarithm of the gap, in length and in radius, and cubic in wavelength. Against fresh simulations between grid points the difference was at most 4.6% (bound in the tests: 8%). Ag and Cu use the gold values (within 1% at the default geometry), Al 0.92 times them. Gaps under 5 nm are extrapolated. The table is regenerated with `node tools/atlas.ts` (about 4 minutes).
 
-```text
-enh = 1 + 24*sqrt(10/g)*exp(-r/25)*abs(cos(pol))
-          / (1 + ((lambda-res)/170)^2) * (1-0.5*s)
-```
+The first prototype used a demonstration formula that put the resonance of a 220 nm antenna at 1172 nm. The solver finds 1800 nm or above, and about 140 nm for a resonance at 1177 nm, so the formula was removed.
 
-Here `pol` is converted to radians. The resonance spectrum is constructed as a Lorentzian-like curve centered on `res`, with a fixed 170 nm half-width parameter. The metal offsets and geometric coefficients do not come from fitting experimental data.
+### Instant estimate: field and waveform
 
-### Quick formulas: field and waveform
-
-The incident peak below applies to both; the local field is that of the quick formulas.
+The incident peak below applies to both; the local field is that of the estimate, which ignores resonant stretching of the pulse.
 
 ```text
 incidentPeak = 1.4 * sqrt(energy/190 * 10/duration)                 V/nm
@@ -419,9 +403,9 @@ total current         = rep * charge of both directions, averaged over phi   pA
 share                 = CEP-sensitive current / total current
 ```
 
-The integral runs in steps of a fortieth of an optical period, over ±1.5 pulse durations for a quick estimate and from −2.2 durations to the end of the run for a simulated waveform, whose ringing therefore counts.
+The integral runs in steps of a fortieth of an optical period, over ±1.5 pulse durations for an instant estimate and from −2.2 durations to the end of the run for a simulated waveform, whose ringing therefore counts.
 
-Assumptions: quasi-static emission, no image-charge correction, no space charge, every emitted electron collected by the other tip, no transport. Above a local peak field of `phi^2/1.44` V/nm (18 V/nm for gold) the result carries the note "Beyond the range where this simple law is reliable"; the default design (30 V/nm estimated, 21 V/nm simulated) is already beyond it. In the quick formulas wear acts on gap, radius and the enhancement proxy; the Ageing chart repeats that calculation for 51 wear values. The default wear is 0.
+Assumptions: quasi-static emission, no image-charge correction, no space charge, every emitted electron collected by the other tip, no transport. Above a local peak field of `phi^2/1.44` V/nm (18 V/nm for gold) the result carries the note "Beyond the range where this simple law is reliable"; the default design (21 V/nm) is already beyond it. Wear acts on gap and radius; the Ageing chart repeats that calculation for 51 wear values. The default wear is 0.
 
 ### Comparison with the literature
 
@@ -434,18 +418,19 @@ With an enhancement of 15, 190 pJ, gold and a 4 nm radius, the formulas above gi
 | 10 fs | 0.102 pA | 0.09% |
 | 15 fs | 0.0003 pA | below 0.001% |
 
-Yang et al. [2] report at 10 fs a CEP-sensitive current of 1.3 pA per pair, then 0.36 pA after degradation, and a share between 1e-4 and 1e-5. The estimate is therefore **4 to 13 times low in current and about 10 times high in share, or more**. Their device is different (an array of pairs on glass). This is a plausible order of magnitude, **not a validation**. At the default design and 10 fs, the quick estimate (enhancement 21.4) gives 0.094 pA and 1.1e-4; the simulation (enhancement 15.2) gives 0.120 pA and 9.7e-4, **3 to 11 times low in current and 10 to 100 times high in share**. The simulated 5 fs pulse gives 92.5 pA.
+Yang et al. [2] report at 10 fs a CEP-sensitive current of 1.3 pA per pair, then 0.36 pA after degradation, and a share between 1e-4 and 1e-5. The estimate is therefore **4 to 13 times low in current and about 10 times high in share, or more**. Their device is different (an array of pairs on glass). This is a plausible order of magnitude, **not a validation**. At the default design and 10 fs, the instant estimate (enhancement 15.2) gives 0.106 pA and 8.7e-4; the simulation (enhancement 15.2) gives 0.120 pA and 9.7e-4, **3 to 11 times low in current and 10 to 100 times high in share**. The simulated 5 fs pulse gives 92.5 pA.
 
-### Quick formulas: field map
+### Instant estimate: field map
 
 On a 161 × 121 grid over 640 × 480 nm centred on the gap, in V/nm, with `g` and `r` the effective gap and tip radius and `E0` the incident peak:
 
 ```text
+c = abs(cos(pol))
 G = exp(-(x/sx)^2 - (y/sy)^2),   sx = g/2 + r,   sy = g/2 + 2r
-reference   = E0 * wave(t - y/299.792458, CEP)
-induced     = (enh - 1) * E0 * wave(t, CEP) * G
+reference   = E0 * c * wave(t - y/299.792458, CEP)
+induced     = (enh - c) * E0 * wave(t, CEP) * G
 total       = reference + induced
-enhancement = 1 + (enh - 1) * G                      (no unit)
+enhancement = c + (enh - c) * G                      (no unit)
 ```
 
 ### Experimental signals and state
@@ -473,11 +458,11 @@ Both signals omit the phase of the first harmonic of the emission, taken as part
 | Layer | Current implementation | Future implementation |
 |---|---|---|
 | Presentation | HTML/CSS workspace, Three.js view, Canvas charts | Quantitative field views, real data plots |
-| Application | TypeScript: 2D FDTD in Web Workers, quick formulas, Fowler–Nordheim emission estimate, state machine | Validated 3D solver with the waveguide, corrected emission and transport models, phase estimation, constrained control |
+| Application | TypeScript: 2D FDTD in Web Workers, estimates from a table of simulations, Fowler–Nordheim emission estimate, state machine | Validated 3D solver with the waveguide, corrected emission and transport models, phase estimation, constrained control |
 | Integration | Mock adapter producing predicted and measured current | Instrument drivers, data acquisition, synchronization and authenticated control |
 | Data | Validated browser localStorage and JSON files | Versioned database, measurement files, numerical field arrays |
 
-The twin runs two loops. Slow: the reference response follows the design or antenna (a quick estimate at once, the simulation in workers after the control is released) and is recorded at calibration. Fast: a one-second tick applies health checks, calibration and mock correction, and never starts the solver. This is not real-time hardware control.
+The twin runs two loops. Slow: the reference response follows the design or antenna (an estimate at once, the simulation in workers after the control is released) and is recorded at calibration. Fast: a one-second tick applies health checks, calibration and mock correction, and never starts the solver. This is not real-time hardware control.
 
 ### Source code map
 
@@ -485,7 +470,7 @@ The twin runs two loops. Slow: the reference response follows the design or ante
 |---|---|
 | `src/main.ts` | Wiring: store, one-second tick, views |
 | `src/state.ts` | Application state, saving, mode and antenna changes, which result is on screen and when a simulation starts |
-| `src/physics/` | Pure functions: field solver (`fdtd.ts`), its runs read as a result (`simulated.ts`), quick formulas (`proxy.ts`), electron emission (`emission.ts`) |
+| `src/physics/` | Pure functions: field solver (`fdtd.ts`), its runs read as a result (`simulated.ts`), table of simulations (`atlas.ts`, `atlas.json`) and instant estimate (`proxy.ts`), electron emission (`emission.ts`) |
 | `src/sim/` | Simulation jobs and the cache of results (`jobs.ts`), the worker (`worker.ts`) and the runner that creates one per run (`runner.ts`) |
 | `src/twin/` | Experimental state machine (`session.ts`) and test bench presets (`bench.ts`) |
 | `src/adapters/mock.ts` | Predicted and mock measured current, residual |
@@ -546,7 +531,7 @@ Use these scenarios to demonstrate observable behaviour. They show how the softw
 | Wrong import | File, Import design, with an invalid file | Refused with the faulty field; design unchanged |
 | Persistence | Stop, export the record, reload | Record recovered if storage is permitted |
 
-Automated checks cover the quick formulas against recorded values of the first prototype, the field solver against the checks of section 6, the emission against separately computed values, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
+Automated checks cover the table of simulations against fresh runs, the field solver against the checks of section 6, the emission against separately computed values, every state transition, storage validation, the views and the missions (`npm test`, `npx playwright test`).
 
 For the future physical implementation, validation should include mesh/time-step convergence, measured optical constants, comparison to independent optical and electrical experiments, noise and phase-ambiguity characterization, reference-based calibration, controller stability, lost-connection handling, hardware interlocks and safe shutdown confirmation.
 
@@ -554,12 +539,11 @@ For the future physical implementation, validation should include mesh/time-step
 
 The application demonstrates a two-mode workflow, not an experimentally validated digital twin. In particular:
 
-- The field solver is **two-dimensional and unvalidated**: uniform through the thickness, one uniform surrounding index, no waveguide, no mode source, no plasmon eigenmode calculation and no transport. Mesh steps change the enhancement by about 5%; Aluminium is approximate (up to 38% on its permittivity); gaps under 5 nm are not simulated. The enhancement map is asymmetric by half a cell, because the two field components of the grid are half a cell apart.
-- At 220 nm and above the simulated resonance is often at or beyond 1800 nm, the end of the range; the sentence then names 1800 nm and a note says that it is outside.
-- The quick formulas, still used by the Design map, the Ageing chart and the estimates awaiting a simulation, disagree strongly with the solver. A table of simulations to replace them is planned.
-- The target of 5 s per draft from an 8 nm gap up is met at the default design only. Measured: 4 to 5 s in Chrome and Edge and 6 to 7 s in Firefox for a 400 nm antenna or a 30 fs pulse; 17 to 25 s for both at once with an 8 nm gap. Below 8 nm the mesh is finer (13 to 21 s at 5 nm).
-- A simulated result and an estimate are never compared. A pinned design whose run was stopped by the next change stays estimated, so press **Compare** after the simulation has ended. Only four results are kept: an older pinned design returns to its estimate.
-- A failed **Refine** keeps the draft and its reason until another control is released.
+- The field solver is **two-dimensional and unvalidated**: uniform through the thickness, one uniform surrounding index, no waveguide, no mode source, no plasmon eigenmode calculation and no transport. Mesh steps change the enhancement by about 5%; Aluminium is approximate (up to 38% on its permittivity); gaps under 5 nm are not simulated.
+- At 220 nm and above the simulated resonance is often at or beyond 1800 nm, the end of the range; the sentence then says "at or beyond".
+- The instant estimate is interpolated (up to about 5%, more near resonances), and extrapolated under a 5 nm gap. The Ageing chart and the Design map always use it.
+- Durations: the target of 5 s per draft from an 8 nm gap up holds one parameter at a time. Measured in headless browsers (Chrome / Firefox): 1.6 / 2.2 s at the default length, 2.2 / 3.7 s for an 8 nm gap, 2.7 / 4.2 s for a 400 nm antenna, 2.6 / 4.2 s for a 30 fs pulse; 11 / 16 s for the three together, 7 / 11 s for a 5 nm gap (finer mesh).
+- A simulated result and an estimate are never compared. Only four results are kept: an older design returns to its estimate.
 - Emission is a quasi-static elementary Fowler–Nordheim estimate: no image charge, no space charge, full collection, one work function per metal, waveguide coupling and mode area assumed equal to Yang et al. [2]. At the default design it is already beyond the range where this simple law is reliable. Currents in V/nm and pA inherit an unvalidated field: they are estimates, not predictions of a device.
 - Material selection gives optical constants and a work function, not a model of material degradation or temperature-dependent dispersion.
 - No pulse-count-to-damage law, thermal model or remaining-useful-life estimate is implemented.

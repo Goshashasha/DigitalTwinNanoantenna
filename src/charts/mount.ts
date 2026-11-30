@@ -28,9 +28,9 @@ const TABS: Record<'modeling' | 'experimental', Tab[]> = {
     { id: 'cep', label: 'CEP response', build: (store, say) => stack('row', [plotView(store, () => cep(store.get()), say), literatureView(store)]) },
     { id: 'spectrum', label: 'Spectrum', build: single(spectrum) },
     { id: 'ageing', label: 'Ageing', build: (store, say) =>
-      stack('column', [plotView(store, () => ageing(store.get()), say), caption('Quick estimate. Hypothetical wear. The signal can rise before it falls.')]) },
+      stack('column', [plotView(store, () => ageing(store.get()), say), caption('Interpolated from 2D simulations. Hypothetical wear. The signal does not fall steadily.')]) },
     { id: 'map', label: 'Design map', build: (store, say) =>
-      stack('column', [mapView(store, say), caption('Quick formula. May disagree with the simulation.')]) },
+      stack('column', [mapView(store, say), caption('Interpolated from 2D simulations, extrapolated under 5 nm. Pick a design to simulate it.')]) },
   ],
   experimental: [
     { id: 'live', label: 'Live', build: (store, say) => stack('row', [plotView(store, () => live(store.get()), say), dialView(store)]) },

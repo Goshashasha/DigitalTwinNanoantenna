@@ -48,7 +48,7 @@ test('tune starts from its own state, and each step completes on its state and n
   waits(store)
   store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
   store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } }); settle(); waits(store) // detuned at 300 nm
-  design(store, { length: 212 }); waits(store) // tuned, but its simulation has not ended
+  design(store, { length: 140 }); waits(store) // tuned, but its simulation has not ended
   settle(); expect(store.get().sim.status).toBe('failed'); reaches(store, 2)
   design(store, { gap: 9 }); waits(store)
   design(store, { gap: 8 }); reaches(store, 3)
@@ -66,7 +66,7 @@ test('tune starts from its own state, and each step completes on its state and n
 test('advance moves one step at a time', () => {
   const { store, settle } = withoutSimulation(); startMission(store, 'tune')
   store.set({ view: { ...store.get().view, kind: 'field' }, chart: { ...store.get().chart, modeling: 'spectrum' } })
-  design(store, { length: 224, gap: 8 }) // resonance 1175 nm for the 1177 nm laser
+  design(store, { length: 140, gap: 8 })
   settle()
   expect(move(store)).toBe(1); expect(move(store)).toBe(2); expect(move(store)).toBe(3); expect(move(store)).toBe(3)
 })
@@ -78,7 +78,7 @@ test('tune: the estimate does not complete the tuning step while the simulation 
   startMission(store, 'tune')
   store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
   store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } })
-  design(store, { length: 224 })
+  design(store, { length: 140 })
   const r = activeResult(store.get())
   expect(r.provenance.spectrum).toBe('estimated'); expect(r.spectrum(1177)).toBeGreaterThan(0.95 * r.spectrum(r.resonance))
   waits(store) // idle
@@ -92,7 +92,7 @@ test('tune: a gap under the mesh limit completes the tuning step with the estima
   startMission(store, 'tune')
   store.set({ view: { ...store.get().view, kind: 'field' } }); reaches(store, 1)
   store.set({ chart: { ...store.get().chart, modeling: 'spectrum' } })
-  design(store, { length: 224, gap: 4 }); expect(store.get().sim.status).toBe('unavailable')
+  design(store, { length: 130, gap: 4 }); expect(store.get().sim.status).toBe('unavailable')
   expect(move(store)).toBe(2) // the 4 nm gap then also completes the next step
 })
 

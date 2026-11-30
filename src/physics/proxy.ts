@@ -1,9 +1,9 @@
-// Geometry, resonance, enhancement and field map: heuristic formulas of the first prototype, with demonstration
-// coefficients. The field is scaled to V/nm and its currents come from emission.ts.
+// Instant estimate: enhancement interpolated in a table of 2D simulations (atlas.ts), the waveform of the incident
+// pulse (no resonant stretching), a drawn hot spot. The field is in V/nm and its currents come from emission.ts.
 import { currentDensity, emissionNotes, incidentPeak, netCurrent, summarize, WORK_FUNCTION, type EmissionInput, type EmissionSummary } from './emission'
-import type { Design, FieldMap, Metal, PhysicsResult, Scenario } from './types'
+import { ATLAS_INDEX, atlasSpectrum, SMALLEST_GAP } from './atlas'
+import { RANGES, type Design, type FieldMap, type PhysicsResult, type Scenario } from './types'
 
-const METAL_OFFSET: Record<Metal, number> = { Au: 0, Ag: -110, Cu: 55, Al: -210 } // nm
 const LIGHT = 299.792458 // nm/fs
 // 20 is enough for the first harmonic, but the current at one phase keeps an aliasing ripple above about 15 fs
 export const STEPS_PER_CYCLE = 40
@@ -22,11 +22,11 @@ export function effectiveGeometry(d: Design, s: Scenario): { gap: number; radius
 }
 
 export function computeProxy(d: Design, s: Scenario): PhysicsResult {
-  const w = s.wear / 100
   const { gap, radius } = effectiveGeometry(d, s)
-  const resonance = 780 + 1.7 * d.length + 1.8 * gap + METAL_OFFSET[d.material] + 70 * w
-  const detuning = (lambda: number) => 1 + ((lambda - resonance) / 170) ** 2
-  const enhancement = 1 + ((24 * Math.sqrt(10 / gap) * Math.exp(-radius / 25) * Math.abs(Math.cos(rad(d.pol)))) / detuning(d.lambda)) * (1 - 0.5 * w)
+  const along = d.pol === 90 ? 0 : Math.abs(Math.cos(rad(d.pol))) // the in-plane component that drives the antenna
+  const table = atlasSpectrum(gap, d.length, radius, d.material)
+  const spectrum = (lambda: number) => along * table(lambda)
+  const enhancement = spectrum(d.lambda)
   const incident = incidentPeak(d)
   const local = (t: number, phiDeg = d.cep) => incident * enhancement * wave(d, t, phiDeg)
   const phi = WORK_FUNCTION[d.material]
@@ -42,7 +42,11 @@ export function computeProxy(d: Design, s: Scenario): PhysicsResult {
   return {
     effectiveGap: gap,
     effectiveRadius: radius,
-    resonance,
+    get resonance() {
+      let best: number = RANGES.lambda.min
+      for (let l = best; l <= RANGES.lambda.max; l += 10) if (table(l) > table(best)) best = l
+      return best
+    },
     enhancement,
     incidentWaveform: (t) => incident * wave(d, t),
     localWaveform: (t) => local(t),
@@ -52,22 +56,31 @@ export function computeProxy(d: Design, s: Scenario): PhysicsResult {
     },
     cepResponse: (phiDeg) => netCurrent(pulse, rad(phiDeg)),
     get emissionSummary() { return summarized() },
-    spectrum: (lambda) => 1 + ((enhancement - 1) * detuning(d.lambda)) / detuning(lambda),
-    get field() { return (map ??= fieldMap(d, gap, radius, enhancement, incident)) },
+    spectrum,
+    get field() { return (map ??= fieldMap(d, gap, radius, enhancement, incident, along)) },
     units: { field: 'V/nm', current: 'pA', emission: 'µA' },
     provenance: { field: 'estimated', enhancement: 'estimated', spectrum: 'estimated', current: 'estimated' },
-    get notes() { return emissionNotes(summarized()) },
+    get notes() {
+      return [
+        ...emissionNotes(summarized()),
+        'Interpolated from 2D simulations.',
+        ...(gap < SMALLEST_GAP ? [`Extrapolated below the smallest simulated gap (${SMALLEST_GAP} nm).`] : []),
+        ...(d.index !== ATLAS_INDEX ? [`The table of simulations is for a surrounding index of ${ATLAS_INDEX}.`] : []),
+      ]
+    },
   }
 }
 
-/** Gaussian hotspot over a reference wave travelling along +y, in V/nm: amp is the incident peak. */
-function fieldMap(d: Design, gap: number, radius: number, enhancement: number, amp: number): FieldMap {
+/** Gaussian hotspot over a reference wave travelling along +y, in V/nm. */
+function fieldMap(d: Design, gap: number, radius: number, enhancement: number, peak: number, along: number): FieldMap {
   const nx = 161, ny = 121, width = 640, height = 480
+  const amp = peak * along // the component of the incident field along the antenna
+  const gain = (enhancement - along) * peak // what the antenna adds at the gap centre
   const sx = gap / 2 + radius, sy = gap / 2 + 2 * radius
   return {
     nx, ny, width, height,
     sample(layer, tFs, out) {
-      const induced = (enhancement - 1) * amp * wave(d, tFs)
+      const induced = gain * wave(d, tFs)
       for (let j = 0; j < ny; j++) {
         const y = (j * height) / (ny - 1) - height / 2
         const reference = amp * wave(d, tFs - y / LIGHT)
@@ -78,10 +91,10 @@ function fieldMap(d: Design, gap: number, radius: number, enhancement: number, a
             layer === 'reference' ? reference
             : layer === 'induced' ? induced * spot
             : layer === 'total' ? reference + induced * spot
-            : 1 + (enhancement - 1) * spot
+            : along + (enhancement - along) * spot
         }
       }
     },
-    max: { total: enhancement * amp, reference: amp, induced: (enhancement - 1) * amp, enhancement },
+    max: { total: enhancement * peak, reference: amp, induced: gain, enhancement },
   }
 }

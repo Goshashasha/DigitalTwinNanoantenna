@@ -32,7 +32,7 @@ export function spec(s: AppState): PlotSpec {
     x: { label: 'Hypothetical wear', unit: '%', min: 0, max: 100 },
     y: { label: 'CEP-sensitive current', unit: '', min: 0, max: high, format: formatCurrent },
     markers: [
-      ...(s.pinned ? [{ x: s.pinned.scenario.wear, y: there, label: `Reference, wear ${s.pinned.scenario.wear}%` }] : []),
+      ...(s.pinned && s.pinned.scenario.wear !== wear ? [{ x: s.pinned.scenario.wear, y: there, label: `Reference, wear ${s.pinned.scenario.wear}%` }] : []),
       { x: wear, y: here, label: `Wear ${wear}%` },
     ],
   }

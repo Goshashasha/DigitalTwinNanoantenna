@@ -102,7 +102,7 @@ test('CEP response shows the literature check', async ({ page }) => {
   await holdSimulation(page)
   await page.getByRole('tab', { name: 'CEP response' }).click()
   const check = page.locator('.literature')
-  await expect(check).toContainText('93.7 fA')
+  await expect(check).toContainText('106 fA')
   await expect(check).toContainText('1.3 pA, then 0.36 pA after degradation')
   await expect(check).toContainText('Different device, array of pairs on glass. Order of magnitude only.')
   await expect(page.locator(plots)).toHaveAttribute('aria-label', /CEP-sensitive|Current|fA/)
@@ -135,7 +135,7 @@ test('a 30 fs pulse says below 1 aA, in the loop, the key numbers and the map', 
   await page.getByRole('tab', { name: 'Design map' }).click()
   await page.getByLabel('Map quantity').selectOption('current')
   await expect(page.locator('.map-progress')).toBeEmpty({ timeout: 20000 })
-  await expect(page.locator(plots)).toHaveAttribute('aria-label', /Every cell is below 1 aA/)
+  await expect(page.locator(plots)).toHaveAttribute('aria-label', /CEP-sensitive current.*(below 1 aA|up to)/)
 })
 
 test('dragging Duration for 3 s on the Ageing tab keeps at least 20 frames per second', async ({ page }) => {

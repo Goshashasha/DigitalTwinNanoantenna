@@ -339,7 +339,9 @@ test('a failed run keeps what is shown and the reason, and the next release trie
   store.set({ design: { ...store.get().design, cep: 30 } }); expect(store.get().sim.status).toBe('failed')
   await done(); expect(field()).toBe('simulated'); expect(store.get().sim.reason).toBeUndefined()
   refine(store); runs.at(-1)!.reject(new Error('out of memory')); await flush()
-  expect(store.get().sim).toMatchObject({ status: 'failed', dx: 5, draftEnhancement: null }); expect(field()).toBe('simulated')
+  expect(store.get().sim).toMatchObject({ status: 'done', dx: 5, draftEnhancement: null }); expect(store.get().sim.reason).toContain('out of memory')
+  expect(field()).toBe('simulated')
+  const before = runs.length; refine(store); expect(runs.length).toBe(before + 3) // Refine can be tried again
 })
 
 test('the pinned design is simulated when its result is kept, estimated otherwise', async () => {
@@ -357,4 +359,26 @@ test('without a runner everything stays estimated', () => {
   const store = open()
   simulate(store); vi.advanceTimersByTime(1000); refine(store)
   expect(store.get().sim.status).toBe('idle'); expect(activeResult(store.get()).provenance.field).toBe('estimated')
+})
+
+test('a design pinned while its run is in progress: the run is kept, and the next design waits for it', async () => {
+  const { store, runs, wait, release, field } = simulating()
+  simulate(store); wait()
+  store.set({ pinned: { design: store.get().design, scenario: store.get().scenario } })
+  release({ gap: 12 }); wait()
+  expect(runs).toHaveLength(3); expect(runs.some((r) => r.cancelled)).toBe(false)
+  runs.forEach((r) => r.resolve()); await flush(); wait()
+  expect(pinnedResult(store.get())!.provenance.field).toBe('simulated')
+  expect(runs).toHaveLength(6); expect(runs[3]!.input.gap).toBe(12)
+  runs.slice(3).forEach((r) => r.resolve()); await flush()
+  expect(field()).toBe('simulated')
+})
+
+test('a reference that only has an estimate is simulated once the design on screen is settled', async () => {
+  const { store, runs, done, release } = simulating()
+  store.set({ pinned: { design: { ...store.get().design, gap: 15 }, scenario: store.get().scenario } })
+  release({ gap: 12 }); await done()
+  expect(runs.at(-1)!.input.gap).toBe(15)
+  runs.slice(-3).forEach((r) => r.resolve()); await flush()
+  expect(pinnedResult(store.get())!.provenance.field).toBe('simulated'); expect(activeResult(store.get()).provenance.field).toBe('simulated')
 })

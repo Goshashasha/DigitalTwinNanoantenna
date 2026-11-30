@@ -2,6 +2,7 @@
 import { residualPct } from '../adapters/mock'
 import { MEASURABLE } from '../physics/emission'
 import { GLOSSARY, withTerms, type Term } from '../onboarding/glossary'
+import { RANGES } from '../physics/types'
 import { activeResult, estimateResult, type AppState, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
@@ -72,7 +73,8 @@ function modeling(s: AppState): Sentence[] {
   const best = r.spectrum(r.resonance)
   if (best > 0) { // no response at all, nothing to compare the laser with
     const share = r.spectrum(lambda) / best
-    out.push(say(`The laser is at ${Math.floor(100 * share + 1e-9)} % of this antenna's best response, which is at ${r.resonance.toFixed(0)} nm.${share >= 0.95 ? ' The antenna is tuned.' : ''}`))
+    const atEdge = r.resonance === RANGES.lambda.min || r.resonance === RANGES.lambda.max
+    out.push(say(`The laser is at ${Math.floor(100 * share + 1e-9)} % of this antenna's best response, which is at ${atEdge ? (r.resonance === RANGES.lambda.max ? 'or beyond ' : 'or below ') : ''}${r.resonance.toFixed(0)} nm.${share >= 0.95 ? ' The antenna is tuned.' : ''}`))
   }
   if (wear > 0) {
     // the wear sentence names the new gap, so it stands in for the gap sentence

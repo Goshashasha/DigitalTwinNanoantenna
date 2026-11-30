@@ -4,11 +4,11 @@ import { computeProxy, exposureSeconds, wave } from '../src/physics/proxy'
 import { DEFAULT_DESIGN, DEFAULT_SCENARIO, RANGES, type Design, type PhysicsResult } from '../src/physics/types'
 import golden from './fixtures/legacy-golden.json'
 
-test.each(golden)('matches the prototype', ({ input, out }) => {
+// the resonance and enhancement formulas of the prototype are gone: the table of simulations contradicts them
+test.each(golden)('geometry and waveform match the prototype', ({ input, out }) => {
   const { wear, ...rest } = input as Omit<Design, 'thickness' | 'index'> & { wear: number }; const d = { ...rest, thickness: 20, index: 1.27 }
   const r = computeProxy(d, { wear, pulses: 9 })
   expect(r.effectiveGap).toBeCloseTo(out.g, 10); expect(r.effectiveRadius).toBeCloseTo(out.r, 10)
-  expect(r.resonance).toBeCloseTo(out.res, 10);  expect(r.enhancement).toBeCloseTo(out.enh, 10)
   expect(wave(d, 3.3)).toBeCloseTo(out.wave3, 10)
 })
 
@@ -33,8 +33,8 @@ test('total = reference + induced, and equals enh*amp*wave at the gap centre', (
 test('spectrum peaks at resonance and equals enhancement at the laser wavelength', () => {
   const r = computeProxy(DEFAULT_DESIGN, DEFAULT_SCENARIO)
   expect(r.spectrum(DEFAULT_DESIGN.lambda)).toBeCloseTo(r.enhancement, 10)
-  expect(r.spectrum(r.resonance)).toBeGreaterThan(r.spectrum(r.resonance - 5))
-  expect(r.spectrum(r.resonance)).toBeGreaterThan(r.spectrum(r.resonance + 5))
+  const tuned = proxy({ length: 140 })
+  for (const step of [-30, 30]) expect(tuned.spectrum(tuned.resonance)).toBeGreaterThan(tuned.spectrum(tuned.resonance + step))
 })
 
 test('pulse count changes exposure only', () => {
@@ -65,8 +65,9 @@ test('every output is finite at the corners of RANGES', () => {
   }
 })
 
-test('polarization 90 gives enhancement 1', () => {
-  expect(computeProxy({ ...DEFAULT_DESIGN, pol: 90 }, DEFAULT_SCENARIO).enhancement).toBeCloseTo(1, 10)
+test('polarization 90 drives nothing, 60 half as much, as in the simulation', () => {
+  expect(proxy({ pol: 90 }).enhancement).toBe(0)
+  expect(proxy({ pol: 60 }).enhancement / proxy().enhancement).toBeCloseTo(0.5, 10)
 })
 
 const summaryNumbers = (r: PhysicsResult) => {
@@ -76,9 +77,9 @@ const summaryNumbers = (r: PhysicsResult) => {
 const proxy = (patch: Partial<Design> = {}, wear = 0) => computeProxy({ ...DEFAULT_DESIGN, ...patch }, { wear, pulses: 9 })
 const within = (value: number, expected: number) => expect(Math.abs(value / expected - 1), `${value} for ${expected}`).toBeLessThan(0.01)
 
-test('default design: cepAmplitude 0.0937 pA, total 862 pA, peak field 30.0 V/nm, within 1 %', () => {
+test('default design: cepAmplitude 0.1056 pA, total 121.7 pA, peak field 21.3 V/nm, within 1 %', () => {
   const r = proxy(), s = r.emissionSummary
-  within(s.cepAmplitude, 0.0937); within(s.totalCurrent, 862); within(s.peakField, 30)
+  within(s.cepAmplitude, 0.1056); within(s.totalCurrent, 121.7); within(s.peakField, 21.26)
   expect(r.units).toEqual({ field: 'V/nm', current: 'pA', emission: 'µA' })
   expect(r.emissionSummary).toBe(s) // computed once and kept
 })
@@ -104,10 +105,10 @@ test('cepResponse is the net current at that phase: inverted by 180 degrees', ()
   expect(Math.max(...Array.from({ length: 36 }, (_, i) => r.cepResponse(10 * i))) / r.emissionSummary.cepAmplitude).toBeCloseTo(1, 1)
 })
 
-test('wear is not monotonic at 10 fs: cepAmplitude at wear 20 is above wear 0 and above wear 60', () => {
+test('wear is not monotonic at 10 fs: it can lower the signal then raise it, or the reverse', () => {
   const [a, b, c, d] = [0, 20, 60, 80].map((wear) => proxy({}, wear).emissionSummary.cepAmplitude)
-  within(a!, 0.0937); within(b!, 0.1863); within(c!, 0.01186); within(d!, 0.01108)
-  expect(b!).toBeGreaterThan(a!); expect(b!).toBeGreaterThan(c!)
+  within(a!, 0.1056); within(b!, 0.0802); within(c!, 0.00095); within(d!, 0.0199)
+  expect(proxy({ gap: 6 }, 20).emissionSummary.cepAmplitude).toBeGreaterThan(5 * proxy({ gap: 6 }).emissionSummary.cepAmplitude)
 })
 
 test('polarization 90, energy 10, duration 30: finite everywhere, share not NaN', () => {
@@ -123,13 +124,14 @@ test('thickness 40 doubles every current', () => {
   expect(thick.emissionSummary.peakField).toBe(thin.emissionSummary.peakField)
 })
 
-test('the three notes; the range note disappears at enhancement small enough', () => {
+test('the notes; the range note disappears at enhancement small enough', () => {
   expect(proxy().notes).toEqual([
     'Waveguide coupling and mode area are assumed equal to Yang 2020.',
     'No image charge, no space charge, every emitted electron is collected.',
     'Beyond the range where this simple law is reliable',
+    'Interpolated from 2D simulations.',
   ])
-  expect(proxy({ pol: 90 }).notes).toHaveLength(2)
+  expect(proxy({ pol: 90 }).notes).toHaveLength(3)
 })
 
 test('field reference layer peaks at incidentPeak', () => {

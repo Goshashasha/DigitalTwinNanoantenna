@@ -42,7 +42,7 @@ test('tune: not completed at length 300, completed at length 140, gap 20, with a
   console.log(`length 300: laser at ${(100 * share(store)).toFixed(1)} % of the best response`)
   expect(Math.abs(share(store) - 0.66)).toBeLessThan(0.02)
   expect(move(store)).toBe(1)
-  expect(said(store)).toContain(`The laser is at ${Math.floor(100 * share(store))} % of this antenna's best response, which is at 1800 nm.`)
+  expect(said(store)).toContain(`The laser is at ${Math.floor(100 * share(store))} % of this antenna's best response, which is at or beyond 1800 nm.`)
   expect(said(store)).not.toContain('tuned')
   set({ length: 140 }); await settle()
   const best = activeResult(store.get()).resonance
@@ -98,7 +98,7 @@ test('with a simulation active, the Ageing marker and the reference marker lie o
 
 test('"wear raises the phase signal" compares two estimates, also beside a simulation', slow, async () => {
   const { store, settle } = simulating()
-  store.set({ scenario: { wear: 20, pulses: 9 } }); await settle()
+  store.set({ design: { ...store.get().design, gap: 6 }, scenario: { wear: 20, pulses: 9 } }); await settle()
   expect(activeResult(store.get()).provenance.field).toBe('simulated')
   expect(said(store)).toContain('At this setting wear raises the phase signal.')
 })

@@ -83,10 +83,10 @@ test('ageing spec has 51 points and is not monotonic at the default design', () 
   const { points } = p.series[0]!
   expect(points.map(([x]) => x)).toEqual(Array.from({ length: 51 }, (_, i) => 2 * i))
   const at = (wear: number) => points[wear / 2]![1]
-  expect(at(20)).toBeGreaterThan(at(0)); expect(at(20)).toBeGreaterThan(at(60))
+  expect(at(60)).toBeLessThan(0.02 * at(0)); expect(at(100)).toBeGreaterThan(10 * at(60))
   expect(p.markers![0]!.x).toBe(20); expect(p.markers![0]!.y).toBeCloseTo(at(20), 12)
   expect(at(20)).toBeCloseTo(computeProxy(DEFAULT_DESIGN, { wear: 20, pulses: 9 }).emissionSummary.cepAmplitude, 12)
-  expect(p.y.format!(at(0))).toBe('93.7 fA')
+  expect(p.y.format!(at(0))).toBe('106 fA')
 })
 
 test('axes follow the data at any size: no floor made for normalized values', () => {
@@ -100,7 +100,7 @@ test('axes follow the data at any size: no floor made for normalized values', ()
     store.set({ design: { ...DEFAULT_DESIGN, duration } })
     ;[...pulse(store.get()), cep(store.get()), ageing(store.get())].forEach(tight)
   }
-  store.set({ design: { ...DEFAULT_DESIGN, pol: 90, energy: 10 } })
+  store.set({ design: { ...DEFAULT_DESIGN, pol: 70, energy: 10 } })
   ;[...pulse(store.get()), cep(store.get()), ageing(store.get())].forEach(tight)
   setMode(store, 'experimental'); act(store, { type: 'connect' }, tick)
   tight(live(store.get()))
@@ -122,8 +122,8 @@ test('literature check: this design beside Yang 2020', () => {
   const store = open()
   expect(literature(store.get())).toEqual([
     ['Pulse', '10 fs', '10 fs'],
-    ['CEP-sensitive current per pair', '93.7 fA', '1.3 pA, then 0.36 pA after degradation'],
-    ['Share of total', '1.1 × 10⁻⁴', '10⁻⁴ to 10⁻⁵'],
+    ['CEP-sensitive current per pair', '106 fA', '1.3 pA, then 0.36 pA after degradation'],
+    ['Share of total', '8.7 × 10⁻⁴', '10⁻⁴ to 10⁻⁵'],
   ])
 })
 
@@ -175,7 +175,7 @@ test('key numbers show the signed difference with the pinned design', () => {
 })
 
 test('key numbers: values of the default design', () => {
-  expect(keyNumbers(open().get()).map((n) => n.value)).toEqual(['21.43×', '30.0 V/nm', '93.7 fA', '0.011 %'])
+  expect(keyNumbers(open().get()).map((n) => n.value)).toEqual(['15.18×', '21.2 V/nm', '106 fA', '0.087 %'])
 })
 
 test('readout interpolates each series that covers x', () => {

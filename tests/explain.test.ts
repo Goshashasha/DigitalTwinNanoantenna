@@ -75,10 +75,10 @@ test('polarization above 60°', () => {
 })
 
 test('tuning: the share of the best response and its wavelength, tuned from 95 %', () => {
-  const away = said(design({ lambda: 1500 }))
-  expect(away).toMatch(/The laser is at \d+ % of this antenna's best response, which is at 1172 nm\./)
+  const away = said(design({}))
+  expect(away).toContain("The laser is at 77 % of this antenna's best response, which is at or beyond 1800 nm.")
   expect(away).not.toContain('tuned')
-  expect(said(design({}))).toContain("The laser is at 99 % of this antenna's best response, which is at 1172 nm. The antenna is tuned.")
+  expect(said(design({ length: 140 }))).toMatch(/The laser is at (99|100) % of this antenna's best response, which is at 1\d\d\d nm\. The antenna is tuned\./)
 })
 
 test('no tuning sentence where there is no response at all to compare with', () => {
@@ -148,7 +148,7 @@ test('Modeling always gives at least two sentences', () => {
 
 test('explain: 10 fs at 1177 nm mentions 2.5 optical cycles', () => {
   const text = said(design({}))
-  expect(text).toContain('2.5 optical cycles'); expect(text).toContain('0.011 %')
+  expect(text).toContain('2.5 optical cycles'); expect(text).toContain('0.087 %')
 })
 
 test('explain: beyond the range of the law only when the field is that high', () => {
@@ -156,10 +156,10 @@ test('explain: beyond the range of the law only when the field is that high', ()
   expect(said(design({ gap: 40 }))).not.toContain('beyond the range')
 })
 
-test('explain: wear 20 at default mentions that wear raises the phase signal; wear 80 does not', () => {
+test('explain: wear 20 at a 6 nm gap mentions that wear raises the phase signal; at default it does not', () => {
   const raised = 'At this setting wear raises the phase signal. It depends on how the half-cycles balance, as Yang 2020 also cautions.'
-  expect(said(design({}, 20))).toContain(raised)
-  expect(said(design({}, 80))).not.toContain('wear raises')
+  expect(said(design({ gap: 6 }, 20))).toContain(raised)
+  expect(said(design({}, 20))).not.toContain('wear raises')
   expect(said(design({}))).not.toContain('wear raises')
 })
 
