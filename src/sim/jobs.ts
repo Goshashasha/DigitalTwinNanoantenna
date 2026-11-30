@@ -42,7 +42,7 @@ export function createJobs(runner: Runner, cacheSize = 4): Jobs {
       const fail = (error: unknown) => {
         if (!live) return
         stop()
-        report('failed', 0, `The simulation could not run (${error instanceof Error ? error.message : String(error)}). The estimate is shown.`)
+        report('failed', 0, `The simulation could not run (${error instanceof Error ? error.message : String(error)}).`)
       }
       current = stop
       report('running', 0)

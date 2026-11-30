@@ -2,7 +2,8 @@ import { mountCharts } from './charts/mount'
 import { mountIntroduction } from './onboarding/introduction'
 import { mountMissionPanel } from './onboarding/missionPanel'
 import { mountScene } from './scene/antenna'
-import { createStore, onExternalChange } from './state'
+import { workerRunner } from './sim/runner'
+import { createStore, onExternalChange, simulate } from './state'
 import { loadRecords } from './storage/records'
 import './styles.css'
 import { mountBench } from './ui/bench'
@@ -19,7 +20,7 @@ function browserStorage(): Storage | null {
 }
 
 const storage = browserStorage()
-const store = createStore(storage, () => new Date().toISOString())
+const store = createStore(storage, () => new Date().toISOString(), workerRunner)
 const slots = mountShell(document.getElementById('app')!, store)
 mountFileMenu(slots.actions, store)
 mountLoop(slots.loop, store)
@@ -32,6 +33,7 @@ mountLog(slots.log, store)
 mountExplain(slots.explain, store)
 mountMissionPanel(slots.mission, store, slots.actions)
 mountIntroduction(document.getElementById('app')!, store, scene) // last: it takes the focus
+simulate(store) // the design kept from the last visit
 
 window.addEventListener('storage', (e) => {
   if (e.key === 'phz-assets-v2' || e.key === null) onExternalChange(store, loadRecords(storage).records)

@@ -1,6 +1,8 @@
 // Application state. Views subscribe and update in place.
-import { computeProxy } from './physics/proxy'
+import { computeProxy, effectiveGeometry } from './physics/proxy'
+import { meshFor, REFINED, resultFromSim, simKey, type SimData } from './physics/simulated'
 import type { Design, FieldLayer, PhysicsResult, Scenario } from './physics/types'
+import { createJobs, TOO_SMALL, type Jobs, type Runner, type SimStatus } from './sim/jobs'
 import { loadPrefs, loadRecords, nextAssetId, parseRecord, savePrefs, saveRecord } from './storage/records'
 import { createRecord, createSession, reduce, type Action, type AssetRecord, type Session } from './twin/session'
 
@@ -8,12 +10,19 @@ export type Mode = 'modeling' | 'experimental'
 export type StepId = 'laser' | 'antenna' | 'current' | 'twin' | 'decision'
 export type ModelChart = 'pulse' | 'cep' | 'spectrum' | 'ageing' | 'map'
 export type ExpChart = 'live' | 'history'
+export interface SimState {
+  key: string | null // identifies the runs of the design on screen
+  status: SimStatus; progress: number; reason?: string
+  dx: number | null // mesh of the simulated result on screen, null while it is estimated
+  draftEnhancement: number | null // the draft beside a refined result, or beside the refinement in progress
+}
 export interface AppState {
   mode: Mode; design: Design; scenario: Scenario; pinned: { design: Design; scenario: Scenario } | null
   selected: Record<Mode, StepId>; timeFs: number; playing: boolean
   view: { kind: 'shape' | 'field' | 'charges'; layer: FieldLayer; camera: 'perspective' | 'top' | 'gap' }
   chart: { modeling: ModelChart; experimental: ExpChart }; session: Session; records: Record<string, AssetRecord>
   moreOpen: string[]; introSeen: boolean; introOpen: boolean; mission: MissionProgress | null; notice: string | null; storageOk: boolean
+  sim: SimState; jobs: Jobs | null // null without a runner: everything stays estimated
 }
 export interface MissionProgress {
   id: 'tune' | 'drift' | 'ageing'; step: number; baseline: { corrections: number; elapsed: number }
@@ -25,6 +34,7 @@ export interface Store {
 }
 
 const OTHER_TAB = 'This antenna was changed in another tab. Connect again.'
+const WAIT_MS = 400 // after a control is let go, before its simulation starts
 
 interface Internals {
   /** Saves and returns the record to keep: the argument, or the one storage refused to overwrite. */
@@ -35,16 +45,19 @@ interface Internals {
   changedElsewhere(r: AssetRecord): boolean
   /** The design that belongs to the user: during a mission, the one kept aside. */
   ownDesign(): { design: Design; scenario: Scenario }
+  simulate(): void
+  refine(): void
 }
 const internals = new WeakMap<Store, Internals>()
 const canonical = (r: AssetRecord) => { const p = parseRecord(r); return p.ok ? JSON.stringify(p.value) : '' }
 const withRecord = (records: Record<string, AssetRecord>, r: AssetRecord) =>
   r.id === 'TRAINING' ? records : { ...records, [r.id]: r }
 
-export function createStore(storage: Storage | null, now: () => string): Store {
+export function createStore(storage: Storage | null, now: () => string, runner?: Runner): Store {
   const prefs = loadPrefs(storage)
   const loaded = loadRecords(storage)
   const seen = new Map(Object.values(loaded.records).map((r) => [r.id, canonical(r)]))
+  const jobs = runner ? createJobs(runner) : null
   let state: AppState = {
     mode: 'modeling', design: prefs.design, scenario: prefs.scenario, pinned: null,
     selected: { modeling: 'antenna', experimental: 'antenna' }, timeFs: 0, playing: false,
@@ -53,7 +66,9 @@ export function createStore(storage: Storage | null, now: () => string): Store {
     session: createSession(loaded.records['ANT-001']!), records: loaded.records,
     moreOpen: prefs.moreOpen, introSeen: prefs.introSeen, introOpen: !prefs.introSeen,
     mission: null, notice: null, storageOk: loaded.ok,
+    sim: { key: null, status: 'idle', progress: 0, dx: null, draftEnhancement: null }, jobs,
   }
+  state.sim = simState(state)
   const listeners = new Set<(s: AppState, prev: AppState) => void>()
   let movedOn = false // the design was edited after a mission ended, while its offer was still open
   const ownDesign = () => {
@@ -61,11 +76,57 @@ export function createStore(storage: Storage | null, now: () => string): Store {
     return { design, scenario }
   }
 
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  let inFlight: SimState | null = null // the run in progress, also while another design is on screen
+  const schedule = () => {
+    clearTimeout(waiting)
+    waiting = setTimeout(() => {
+      waiting = undefined
+      const { status } = state.sim
+      const mesh = meshOf(state)
+      if (mesh !== null && (status === 'idle' || status === 'failed')) run(mesh, null)
+    }, WAIT_MS)
+  }
+  function run(dx: number, draftEnhancement: number | null) {
+    const key = state.sim.key
+    const [design, wear] = shown(state)
+    inFlight = null
+    jobs?.request(design, { wear, pulses: 0 }, dx, (e) => {
+      const running: SimState | null = e.status === 'running'
+        ? { key, status: 'running', progress: e.progress, dx: null, draftEnhancement } : null
+      inFlight = running
+      if (state.sim.key !== key) return // another design is on screen: the result only goes to the cache
+      if (!running) return store.set({ sim: { ...simState(state), ...(e.status === 'failed' ? { status: e.status, reason: e.reason, progress: 0, draftEnhancement: null } : {}) } })
+      // small steps would redraw every view dozens of times a second
+      if (state.sim.status === 'running' && e.progress - state.sim.progress < 0.05) return
+      store.set({ sim: whileRunning(state, running) })
+    })
+  }
+
+  /** The simulation belongs to the design on screen: another one takes its place at once. */
+  function follow(prev: AppState) {
+    const next = simState(state)
+    if (next.key === state.sim.key) {
+      const { sim } = state
+      // the draft is read with the settings of the moment, like the refined result beside it
+      if (sim.draftEnhancement !== null) state = { ...state, sim: { ...sim, draftEnhancement: draftOf(state) } }
+      return
+    }
+    // a new value stops the run of the old one; another antenna or mode lets it end, for the cache
+    if (inFlight && state.mode === prev.mode && state.session.record.id === prev.session.record.id) {
+      jobs!.cancel()
+      inFlight = null
+    }
+    state = { ...state, sim: inFlight && inFlight.key === next.key ? whileRunning(state, inFlight) : next }
+    if (waiting !== undefined) schedule() // the wait restarts at any new change
+  }
+
   const store: Store = {
     get: () => state,
     set(patch) {
       const prev = state
       state = { ...state, ...patch }
+      if ((['design', 'scenario', 'mode', 'session'] as const).some((k) => state[k] !== prev[k])) follow(prev)
       if (state.mission !== prev.mission) movedOn = false
       else if (state.mission?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
       if ((['design', 'scenario', 'moreOpen', 'introSeen', 'mission'] as const).some((k) => state[k] !== prev[k]))
@@ -94,6 +155,13 @@ export function createStore(storage: Storage | null, now: () => string): Store {
 
   const own: Internals = {
     ownDesign,
+    simulate() { if (jobs) schedule() },
+    refine() {
+      const { status, dx } = state.sim
+      if (status !== 'done' || dx === null || dx <= REFINED) return
+      const draftEnhancement = activeResult(state).enhancement
+      run(REFINED, draftEnhancement)
+    },
     save(r, serviced) {
       const saved = saveRecord(storage, r, { serviced })
       if (!saved) {
@@ -116,8 +184,13 @@ export function createStore(storage: Storage | null, now: () => string): Store {
   return store
 }
 
+/** The design and wear on screen: Experimental uses the registered geometry, never the hypothetical wear. */
+const shown = (s: AppState): [Design, number] =>
+  s.mode === 'experimental' ? [s.session.record.design, 0] : [s.design, s.scenario.wear]
+
 const cache = new WeakMap<Design, Map<number, PhysicsResult>>()
-function resultFor(design: Design, wear: number): PhysicsResult {
+/** The quick formulas, whatever has been simulated. */
+export function estimateResult(design: Design, wear: number): PhysicsResult {
   const byWear = cache.get(design) ?? new Map<number, PhysicsResult>()
   cache.set(design, byWear)
   const result = byWear.get(wear) ?? computeProxy(design, { wear, pulses: 0 })
@@ -125,11 +198,64 @@ function resultFor(design: Design, wear: number): PhysicsResult {
   return result
 }
 
-/** Experimental uses the registered geometry, never the hypothetical wear. */
-export const activeResult = (s: AppState) =>
-  s.mode === 'experimental' ? resultFor(s.session.record.design, 0) : resultFor(s.design, s.scenario.wear)
+// one result per set of runs and design: views cache by result object
+const simulations = new WeakMap<SimData, WeakMap<Design, PhysicsResult>>()
+function simulatedResult(design: Design, wear: number, data: SimData): PhysicsResult {
+  const byDesign = simulations.get(data) ?? new WeakMap<Design, PhysicsResult>()
+  simulations.set(data, byDesign)
+  const result = byDesign.get(design) ?? resultFromSim(design, { wear, pulses: 0 }, data)
+  byDesign.set(design, result)
+  return result
+}
+
+const draftMesh = (design: Design, wear: number) => meshFor(effectiveGeometry(design, { wear, pulses: 0 }).gap)
+const meshOf = (s: AppState) => draftMesh(...shown(s))
+
+/** The runs kept for a design, the refined mesh first. */
+function kept(s: AppState, design: Design, wear: number): SimData | undefined {
+  const dx = draftMesh(design, wear)
+  if (!s.jobs || dx === null) return undefined
+  const scenario = { wear, pulses: 0 }
+  return s.jobs.get(simKey(design, scenario, REFINED)) ?? s.jobs.get(simKey(design, scenario, dx))
+}
+
+function resultFor(s: AppState, design: Design, wear: number): PhysicsResult {
+  const data = kept(s, design, wear)
+  return data ? simulatedResult(design, wear, data) : estimateResult(design, wear)
+}
+
+export const activeResult = (s: AppState) => resultFor(s, ...shown(s))
 export const pinnedResult = (s: AppState) =>
-  s.mode === 'modeling' && s.pinned ? resultFor(s.pinned.design, s.pinned.scenario.wear) : null
+  s.mode === 'modeling' && s.pinned ? resultFor(s, s.pinned.design, s.pinned.scenario.wear) : null
+
+/** Enhancement of the draft runs of the design on screen, when they are kept. */
+function draftOf(s: AppState): number | null {
+  const [design, wear] = shown(s)
+  const dx = draftMesh(design, wear)
+  const data = dx === null ? undefined : s.jobs?.get(simKey(design, { wear, pulses: 0 }, dx))
+  return data ? simulatedResult(design, wear, data).enhancement : null
+}
+
+/** What is known, with no run in progress, about the simulation of the design on screen. */
+function simState(s: AppState): SimState {
+  const [design, wear] = shown(s)
+  const dx = draftMesh(design, wear)
+  const idle: SimState = { key: simKey(design, { wear, pulses: 0 }, dx ?? 0), status: 'idle', progress: 0, dx: null, draftEnhancement: null }
+  if (!s.jobs) return idle
+  if (dx === null) return { ...idle, status: 'unavailable', reason: TOO_SMALL }
+  const data = kept(s, design, wear)
+  if (!data) return idle
+  return { ...idle, status: 'done', progress: 1, dx: data.dx, draftEnhancement: data.dx < dx ? draftOf(s) : null }
+}
+
+/** The state of a run in progress, with whatever result is already on screen. */
+const whileRunning = (s: AppState, running: SimState): SimState =>
+  ({ ...running, dx: simState(s).dx, draftEnhancement: running.draftEnhancement === null ? null : draftOf(s) })
+
+/** Asks for the simulation of the design on screen, once it has been left alone for a moment. Never from a tick. */
+export const simulate = (st: Store) => internals.get(st)!.simulate()
+/** Computes the design on screen again on the finest mesh. */
+export const refine = (st: Store) => internals.get(st)!.refine()
 
 /** Stops and saves the session about to be left. */
 function park(st: Store): AssetRecord {
@@ -143,6 +269,7 @@ export const ownDesign = (st: Store) => internals.get(st)!.ownDesign()
 export function openRecord(st: Store, record: AssetRecord): void {
   const parked = park(st)
   st.set({ records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record) })
+  simulate(st)
 }
 
 /** A switch made by hand ends a running mission; its panel still offers the earlier design. */
@@ -161,6 +288,7 @@ export function setMode(st: Store, mode: Mode): void {
     mode, notice: null, playing: false, records: withRecord(records, record), session: createSession(record),
     ...leftByHand(st, 'mode'),
   })
+  simulate(st)
 }
 
 export function selectAsset(st: Store, id: string): void {
@@ -172,6 +300,7 @@ export function selectAsset(st: Store, id: string): void {
     notice: null, records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record),
     ...leftByHand(st, 'antenna'),
   })
+  simulate(st)
 }
 
 export function registerDesign(st: Store): string {
@@ -184,6 +313,7 @@ export function registerDesign(st: Store): string {
     records: withRecord(withRecord(st.get().records, parked), record), session: createSession(record),
     ...leftByHand(st, 'antenna'),
   })
+  simulate(st)
   return id
 }
 
@@ -192,7 +322,8 @@ export function onExternalChange(st: Store, records: Record<string, AssetRecord>
   const { session, records: mine } = st.get()
   const merged = { ...mine, ...records }
   const incoming = records[session.record.id]
-  if (incoming && internals.get(st)!.changedElsewhere(incoming))
+  if (incoming && internals.get(st)!.changedElsewhere(incoming)) {
     st.set({ records: merged, session: createSession(incoming), notice: OTHER_TAB })
-  else st.set({ records: withRecord(merged, session.record) })
+    simulate(st)
+  } else st.set({ records: withRecord(merged, session.record) })
 }

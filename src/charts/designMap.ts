@@ -4,7 +4,7 @@ import { MEASURABLE } from '../physics/emission'
 import { computeProxy } from '../physics/proxy'
 import { RANGES, type Design, type Scenario } from '../physics/types'
 import { sequential, SEQUENTIAL } from '../scene/colormap'
-import type { Store } from '../state'
+import { simulate, type Store } from '../state'
 import { h, PROVENANCE, setText, type View } from '../ui/dom'
 import { formatCurrent } from '../ui/format'
 import { niceTicks, prepare } from './plot'
@@ -219,7 +219,7 @@ export function mapView(store: Store, say: (text: string) => void): View {
   }
 
   const show = (next: typeof cursor) => { cursor = next; update(); say(next ? describe(next.gap, next.lambda) : '') }
-  const choose = (cell: { gap: number; lambda: number }) => store.set({ design: { ...store.get().design, ...cell } })
+  const choose = (cell: { gap: number; lambda: number }) => { store.set({ design: { ...store.get().design, ...cell } }); simulate(store) }
   /** The cell under the pointer, none over the title, the legend or the axes. */
   const under = (e: MouseEvent) => {
     const fx = (e.offsetX - MARGIN.left) / Math.max(1, canvas.clientWidth - MARGIN.left - MARGIN.right)

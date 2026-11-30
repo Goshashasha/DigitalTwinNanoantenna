@@ -1,6 +1,6 @@
 // Guided missions (spec 5.9). A step completes when the state shows it, never on a "Next" button.
 import { DEFAULT_DESIGN, DEFAULT_SCENARIO } from '../physics/types'
-import { activeResult, openRecord, ownDesign, setMode, type AppState, type MissionProgress, type Mode, type Store } from '../state'
+import { activeResult, openRecord, ownDesign, setMode, simulate, type AppState, type MissionProgress, type Mode, type Store } from '../state'
 import { createRecord, degradation, deviations } from '../twin/session'
 
 export interface MissionStep { text: string; target: string; done(s: AppState, m: MissionProgress): boolean } // target: data-tour value
@@ -86,6 +86,7 @@ export function startMission(st: Store, id: Mission['id']): void {
   }
   const { session } = st.get()
   st.set({ notice: null, mission: { id, step: 0, finished: false, saved, baseline: { corrections: session.record.corrections, elapsed: session.elapsed } } })
+  simulate(st)
 }
 
 /** The progress after the current step, or null when it is not done yet. At most one step per call. */
@@ -105,4 +106,5 @@ export function leaveMission(st: Store, restore: boolean): void {
   if (st.get().session.record.id === 'TRAINING' || (restore && st.get().session.record.id !== m.saved.assetId))
     openRecord(st, st.get().records[m.saved.assetId]!)
   if (restore) st.set({ design: m.saved.design, scenario: m.saved.scenario, pinned: null })
+  simulate(st)
 }

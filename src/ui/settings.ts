@@ -2,7 +2,7 @@
 import { residualPct } from '../adapters/mock'
 import { exposureSeconds } from '../physics/proxy'
 import { RANGES, type Design, type Metal, type Provenance, type Scenario } from '../physics/types'
-import { activeResult, selectAsset, setMode, type AppState, type StepId, type Store } from '../state'
+import { activeResult, selectAsset, setMode, simulate, type AppState, type StepId, type Store } from '../state'
 import { degradation, type Controls } from '../twin/session'
 import { h, numberField, PROVENANCE, readLine, setText, type View } from './dom'
 import { richText } from './explain'
@@ -24,6 +24,8 @@ export function mountSettings(el: HTMLElement, store: Store): void {
   const title = h('h2')
   const body = h('div')
   el.append(title, body)
+  // a control let go fires "change": the design then on screen is simulated once it stays put
+  el.addEventListener('change', () => simulate(store))
   let key = ''
   let views: View[] = []
 

@@ -1,6 +1,6 @@
 // File menu: export and import live here only.
 import { designFile, parseDesign } from '../storage/records'
-import { registerDesign, type Store } from '../state'
+import { registerDesign, simulate, type Store } from '../state'
 import { download, h } from './dom'
 
 export function mountFileMenu(el: HTMLElement, store: Store): void {
@@ -45,6 +45,7 @@ export function mountFileMenu(el: HTMLElement, store: Store): void {
     const parsed = parseDesign(content)
     if (!parsed.ok) return store.set({ notice: `Import refused: ${parsed.reason}.` })
     store.set({ ...parsed.value, notice: `Design imported from ${file.name} into Modeling.` })
+    simulate(store)
   })
   el.append(wrapper)
 }
