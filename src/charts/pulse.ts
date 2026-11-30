@@ -14,8 +14,8 @@ export function spec(s: AppState): [PlotSpec, PlotSpec] {
   const pinned = pinnedResult(s)
   const x = { label: 'Time', unit: 'fs', min: -15, max: 15 }
   const waves: Series[] = [
-    { name: 'Incident', color: 'var(--text-2)', points: sample(r.incidentWaveform) },
-    { name: 'Local', color: 'var(--predicted)', dash: true, points: sample(r.localWaveform) },
+    { name: 'Incident (light alone)', color: 'var(--text-2)', points: sample(r.incidentWaveform) },
+    { name: 'Local (in the gap)', color: 'var(--predicted)', dash: true, points: sample(r.localWaveform) },
   ]
   const emission: Series[] = [
     { name: 'Forward', color: 'var(--predicted)', dash: true, points: sample((t) => r.emission(t).forward) },

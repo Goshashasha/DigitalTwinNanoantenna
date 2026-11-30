@@ -25,6 +25,10 @@ export function mountTutorials(coach: HTMLElement, list: HTMLElement, store: Sto
     document.querySelector<HTMLElement>('[data-tour="panel-tutorial"]')!.focus()
   }
 
+  /** The folded view that hides a control. */
+  const foldedAway = (target: HTMLElement | null) =>
+    target && !target.getClientRects().length ? target.closest<HTMLElement>('.folded') : null
+
   function showMe() {
     const step = currentStep(store.get())
     if (!step) return
@@ -32,6 +36,8 @@ export function mountTutorials(coach: HTMLElement, list: HTMLElement, store: Sto
     if (step.at && selected[mode] !== step.at) store.set({ selected: { ...selected, [mode]: step.at } })
     const target = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`)
     if (!target) return
+    const away = foldedAway(target)
+    if (away) store.set({ folded: store.get().folded.filter((id) => id !== away.dataset.fold) })
     for (let fold = target.closest('details'); fold; fold = fold.parentElement!.closest('details')) fold.open = true
     target.scrollIntoView({ block: 'nearest' })
     ;(target.matches('button') ? target : target.querySelector<HTMLElement>('input, select, button'))?.focus()
@@ -88,7 +94,6 @@ export function mountTutorials(coach: HTMLElement, list: HTMLElement, store: Sto
     button: button('Start', () => start(t)),
   }))
   list.append(
-    h('p', { className: 'note' }, 'Short guided exercises on the real interface. A step is validated by what you do, there is no Next button.'),
     h('div', { className: 'overall' }, overall, overallText),
     h('ol', { className: 'tutorial-list' }, ...rows.map((r) =>
       h('li', { 'data-id': r.t.id }, h('h3', {}, r.t.title), r.state, h('p', { className: 'note' }, r.t.goal), r.bar, r.button))))
@@ -116,8 +121,10 @@ export function mountTutorials(coach: HTMLElement, list: HTMLElement, store: Sto
   function outline() {
     const step = currentStep(store.get())
     const find = (target: string) => [...document.querySelectorAll(`[data-tour="${target}"]`)].filter((n) => n.getClientRects().length > 0)
-    // a control that is not on screen: the loop step that shows it
-    const nodes = step ? (find(step.target).length || !step.at ? find(step.target) : find(`step-${step.at}`)) : []
+    // a control that is not on screen: the button of the folded view that holds it, or the loop step that shows it
+    const away = step && foldedAway(document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`))
+    const nodes = !step ? [] : away ? find(`fold-${away.dataset.fold}`)
+      : find(step.target).length || !step.at ? find(step.target) : find(`step-${step.at}`)
     for (const node of document.querySelectorAll('.tour-target')) if (!nodes.includes(node)) node.classList.remove('tour-target')
     for (const node of nodes) node.classList.add('tour-target')
   }

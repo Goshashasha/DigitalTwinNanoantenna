@@ -87,11 +87,11 @@ test('v1 key untouched', () => {
 
 test('preferences round trip, bad parts fall back to defaults', () => {
   const st = memoryStorage()
-  expect(loadPrefs(st)).toEqual({ design: D, scenario: S, panel: 'tutorial', tutorialsDone: [], moreOpen: [], introSeen: false })
-  const prefs = { design: { ...D, gap: 25 }, scenario: { wear: 40, pulses: 12 }, panel: null, tutorialsDone: ['basics' as const], moreOpen: ['modeling-laser'], introSeen: true }
+  expect(loadPrefs(st)).toEqual({ design: D, scenario: S, panel: 'tutorial', folded: [], tutorialsDone: [], moreOpen: [], introSeen: false })
+  const prefs = { design: { ...D, gap: 25 }, scenario: { wear: 40, pulses: 12 }, panel: null, folded: ['scene' as const], tutorialsDone: ['basics' as const], moreOpen: ['modeling-laser'], introSeen: true }
   savePrefs(st, prefs); expect(loadPrefs(st)).toEqual(prefs)
-  st.setItem('phz-prefs-v1', JSON.stringify({ design: { gap: null }, scenario: prefs.scenario, panel: 'nowhere', tutorialsDone: ['drift', 4, 'x'], moreOpen: [3, 'a'], introSeen: 'yes' }))
-  expect(loadPrefs(st)).toEqual({ design: D, scenario: prefs.scenario, panel: 'tutorial', tutorialsDone: ['drift'], moreOpen: ['a'], introSeen: false })
+  st.setItem('phz-prefs-v1', JSON.stringify({ design: { gap: null }, scenario: prefs.scenario, panel: 'nowhere', folded: ['all', 3, 'charts', 'loop'], tutorialsDone: ['drift', 4, 'x'], moreOpen: [3, 'a'], introSeen: 'yes' }))
+  expect(loadPrefs(st)).toEqual({ design: D, scenario: prefs.scenario, panel: 'tutorial', folded: ['loop', 'charts'], tutorialsDone: ['drift'], moreOpen: ['a'], introSeen: false })
   st.setItem('phz-prefs-v1', 'null'); expect(loadPrefs(st).design).toEqual(D)
 })
 

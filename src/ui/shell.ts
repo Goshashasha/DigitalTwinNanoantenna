@@ -1,10 +1,11 @@
-// Page frame: header, notices, the three columns, key numbers, footer.
+// Page frame: header, notices, the three columns, key numbers.
 import { MEASURABLE } from '../physics/emission'
 import { laserShare, sharePercent } from '../physics/share'
 import type { Provenance } from '../physics/types'
 import { activeResult, pinnedResult, setMode, type AppState, type Mode, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
-import { badge, h, setText } from './dom'
+import { badge, h, PROVENANCE, setText } from './dom'
+import { foldButton } from './fold'
 import { formatCurrent, formatShare } from './format'
 import { mountPanels } from './panels'
 
@@ -82,9 +83,12 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
   const notice = h('p', { className: 'notice' }, noticeText,
     h('button', { type: 'button', onclick: () => store.set({ notice: null }) }, 'Dismiss'))
   const numbers = h('dl', { className: 'metrics' })
-  slots.numbers.append(h('p', { className: 'note' }, 'The results of the design or antenna on screen. Set as reference, above the charts, keeps a design and shows here what changes after it.'), numbers)
+  slots.numbers.append(numbers)
   const panel = mountPanels(store, slots.actions, { tutorial: slots.tutorial, numbers: slots.numbers, log: slots.log, help: slots.explain })
   const right = h('aside', { className: 'right', 'aria-label': 'Panels' }, slots.coach, panel)
+
+  const left = h('aside', { className: 'left', 'aria-label': 'Settings and actions' })
+  left.append(foldButton(store, 'settings', left), slots.settings, slots.primary, slots.bench)
 
   el.replaceChildren(
     h('header', {}, h('h1', {}, 'PHz Twin'),
@@ -92,12 +96,12 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
       status, slots.actions),
     alert, storage, notice, slots.loop,
     h('main', { className: 'workspace' },
-      h('aside', { className: 'left', 'aria-label': 'Settings and actions' }, slots.settings, slots.primary, slots.bench),
+      left,
       h('div', { className: 'center' }, slots.scene, slots.charts),
       right),
-    h('footer', {}, 'Synthetic data. No hardware connected. The 2D simulation is not validated against measurements.'),
   )
 
+  let rows: { label: string; name: HTMLElement; value: HTMLElement; delta: HTMLElement; origin: HTMLElement }[] = []
   const update = () => {
     const s = store.get()
     el.dataset.mode = s.mode
@@ -106,16 +110,25 @@ export function mountShell(el: HTMLElement, store: Store): Slots {
     for (const { mode, button } of modes) button.setAttribute('aria-pressed', String(s.mode === mode))
     const experimental = s.mode === 'experimental'
     const label = { disconnected: 'Disconnected', calibrating: 'Calibrating', ready: 'Ready', running: 'Running', 'safe-pause': 'Safe Pause' }
-    setText(status, experimental ? `Mock antenna ${s.session.record.id}: ${label[s.session.status]}` : 'Virtual design, no device')
+    setText(status, experimental ? `Mock antenna ${s.session.record.id}: ${label[s.session.status]}` : '')
     const paused = experimental && s.session.status === 'safe-pause'
     setText(alert, paused ? 'Safe Pause: the mock laser is stopped and correction is disabled. Service the antenna to continue.' : '')
     storage.hidden = s.storageOk
     setText(noticeText, s.notice ?? '')
     notice.hidden = !s.notice
-    numbers.replaceChildren(...keyNumbers(s).map((n) => h('div', {},
-      h('dt', {}, n.label), h('dd', {}, n.value), h('dd', { className: 'meaning' }, n.meaning),
-      ...(n.delta ? [h('dd', { className: 'delta' }, `vs reference ${n.delta}`)] : n.note ? [h('dd', { className: 'delta' }, n.note)] : []),
-      badge('dd', n.badge))))
+    const list = keyNumbers(s)
+    // kept from one update to the next: a meaning opened by the user stays open
+    if (list.map((n) => n.label).join() !== rows.map((r) => r.label).join()) {
+      rows = list.map(({ label, meaning }) => ({ label, value: h('dd'), delta: h('dd', { className: 'delta' }), origin: h('dd'),
+        name: h('dt', {}, h('details', {}, h('summary', {}, label), h('p', { className: 'note' }, meaning))) }))
+      numbers.replaceChildren(...rows.map((r) => h('div', {}, r.name, r.value, r.origin, r.delta)))
+    }
+    list.forEach((n, i) => {
+      const { value, delta, origin } = rows[i]!
+      setText(value, n.value)
+      setText(delta, n.delta ? `vs reference ${n.delta}` : n.note ?? '')
+      if (origin.textContent !== PROVENANCE[n.badge]) origin.replaceChildren(badge('span', n.badge))
+    })
   }
   store.subscribe(update)
   update()

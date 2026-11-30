@@ -74,10 +74,11 @@ The interface is a dark desktop layout designed at 1440 × 900, with rectangular
 | Twin loop | Laser → Antenna → Photocurrent → Twin model → Decision, with the correction link back to the laser. Selecting a step shows its settings |
 | Left panel | Settings of the selected step (essential first, the rest under **More settings**), one primary action, and the Test bench in Experimental |
 | Centre | 3D antenna view above the charts |
-| Right panel | The panel chosen in the top bar, or none: the 3D view then takes the room. **Help** holds **What this means** (plain sentences), the 3D introduction, the origin of the values and all the terms. A tutorial in progress stays above it |
-| Footer | "Synthetic data. No hardware connected. The 2D simulation is not validated against measurements." |
+| Right panel | The panel chosen in the top bar, or none: the 3D view then takes the room. **Help** holds **What this means** (plain sentences), the 3D introduction, the origin of the values and all the terms. The limits that hold everywhere (synthetic data, no hardware, 2D simulation not validated) are under **Model assumptions**. A tutorial in progress stays above it |
 
-Every result carries a provenance badge: **Estimated** (interpolated in a table of simulations), **Simulated (2D)** (field solver, never validated against measurements) or **Mock measured**. The badge names an origin, not a progress, so it stays. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition.
+Every result carries a provenance badge: **Estimated** (interpolated in a table of simulations), **Simulated (2D)** (field solver, never validated against measurements) or **Mock measured**. The badge names an origin, not a progress, so it stays. An estimate and a simulation are never compared with each other. Dotted-underlined terms open a short definition; in Key numbers the meaning opens under each name.
+
+The twin loop, the settings, the 3D view and the charts each fold with their **▼** button down to their name, and the others take the room. The browser remembers it. A tutorial opens everything again, and **Show me where** opens the view that holds the control.
 
 ## 3. Modeling Mode
 

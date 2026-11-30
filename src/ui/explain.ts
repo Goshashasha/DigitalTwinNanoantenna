@@ -150,18 +150,27 @@ export function termButton(term: Term, text: string): HTMLElement {
 export const richText = (text: string): (Node | string)[] =>
   withTerms(text).map((part) => (typeof part === 'string' ? part : termButton(part.term, part.text)))
 
+/** What holds for the whole application, before the notes of the result on screen. */
+const ASSUMPTIONS = [
+  'Synthetic data. No hardware connected: the laser and the antenna of Experimental are simulated.',
+  'The 2D simulation is not validated against measurements.',
+  'Experimental draws the registered geometry: it is not measured.',
+  'Wear is a hypothetical input. The pulse count never drives it.',
+  'Ageing and Design map are interpolated from 2D simulations, extrapolated under 5 nm.',
+  'The surrounding index is the mean of air and glass by default.',
+]
+
 export function mountExplain(el: HTMLElement, store: Store): void {
   const list = h('div', { className: 'sentences', 'aria-live': 'polite' })
   const glossary = h('details', { className: 'glossary' }, h('summary', {}, 'All terms'),
     h('ul', {}, ...GLOSSARY.map((t) => h('li', {}, termButton(t, t.term)))))
   const assumptions = h('ul', { className: 'assumptions note', 'aria-label': 'Assumptions of the model' })
   const introduction = h('div', { className: 'help-intro' }, picture('field'),
-    h('p', { className: 'note' }, 'A 3D zoom from the laser table down to the gap, then why a twin is needed.'),
     h('button', { type: 'button', onclick: () => store.set({ introOpen: true }) }, 'Watch the 3D introduction'))
   const origins = h('dl', { className: 'origins' }, ...(Object.keys(ORIGIN) as Provenance[]).flatMap((p) =>
     [h('dt', {}, badge('span', p)), h('dd', {}, ORIGIN[p])]))
   el.append(h('h3', {}, 'What this means'), list, h('h3', {}, 'See it in 3D'), introduction,
-    h('h3', {}, 'Where each value comes from'), origins,
+    h('details', { className: 'glossary' }, h('summary', {}, 'Where each value comes from'), origins),
     h('details', { className: 'glossary' }, h('summary', {}, 'Model assumptions'), assumptions), glossary)
   let shown = ''
   let noted = ''
@@ -169,7 +178,7 @@ export function mountExplain(el: HTMLElement, store: Store): void {
     const { notes } = activeResult(store.get())
     if (notes.join('|') !== noted) {
       noted = notes.join('|')
-      assumptions.replaceChildren(...notes.map((text) => h('li', {}, text)))
+      assumptions.replaceChildren(...[...ASSUMPTIONS, ...notes].map((text) => h('li', {}, text)))
     }
     const sentences = explain(store.get())
     const next = sentences.map((x) => `${x.tone}:${x.text}`).join('|')

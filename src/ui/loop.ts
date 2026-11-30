@@ -3,14 +3,13 @@ import { residualPct } from '../adapters/mock'
 import { activeResult, type AppState, type StepId, type Store } from '../state'
 import { degradation, deviations } from '../twin/session'
 import { h } from './dom'
+import { foldButton } from './fold'
 import { formatCurrent } from './format'
-import { richText } from './explain'
 
 type LinkState = 'idle' | 'active' | 'broken' | 'blocked'
 export interface LoopModel {
   steps: { id: StepId; label: string; value: string; status: string; inactive: boolean }[]
   links: { from: StepId; to: StepId; state: LinkState }[]
-  message: string | null
 }
 
 export const STEPS: { id: StepId; label: string }[] = [
@@ -28,7 +27,7 @@ export function loopModel(s: AppState): LoopModel {
     const to = STEPS[(i + 1) % STEPS.length]!.id
     return { from: id, to, state: linkState(s, id, to) }
   })
-  return { steps, links, message: modeling ? 'No physical antenna connected. This is a digital model.' : 'Mock hardware: the laser and the antenna are simulated.' }
+  return { steps, links }
 }
 
 function linkState(s: AppState, from: StepId, to: StepId): LinkState {
@@ -46,8 +45,8 @@ type Texts = Record<StepId, [value: string, status: string]>
 function modelingTexts(s: AppState): Texts {
   const { design } = s
   return {
-    laser: [`${design.lambda} nm, ${design.duration} fs`, 'Design'],
-    antenna: [`${design.gap} nm gap, ${design.material}`, 'Design'],
+    laser: [`${design.lambda} nm, ${design.duration} fs`, ''],
+    antenna: [`${design.gap} nm gap, ${design.material}`, ''],
     current: [formatCurrent(activeResult(s).emissionSummary.cepAmplitude), 'Estimated'],
     twin: ['Inactive', 'Needs an antenna'],
     decision: ['Inactive', 'Needs an antenna'],
@@ -110,8 +109,8 @@ export function mountLoop(el: HTMLElement, store: Store): void {
     links.set(id, { link, label: word })
     if (!isReturn) row.append(link)
   }
-  const message = h('p', { className: 'loop-message' })
-  el.append(row, back, message)
+  row.append(foldButton(store, 'loop', el))
+  el.append(row, back)
 
   const update = () => {
     const s = store.get()
@@ -138,11 +137,6 @@ export function mountLoop(el: HTMLElement, store: Store): void {
         void link.offsetWidth // restart the animation
         if (state === 'active') link.classList.add('pulse')
       }
-    }
-    // rebuilt only on change: it holds a focusable term
-    if (message.dataset.text !== model.message) {
-      message.dataset.text = model.message ?? ''
-      message.replaceChildren(...richText(model.message ?? ''))
     }
   }
   store.subscribe(update)

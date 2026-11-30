@@ -79,14 +79,12 @@ const modeling: Panel = (store, step, add) => {
         disclosure(store, 'modeling-laser', 'More settings', design('energy'), design('pol'), design('rep'))]
     case 'antenna':
       return [design('gap'), design('length'), add(metalSelect(store)),
-        disclosure(store, 'modeling-antenna', 'More settings', design('radius'), design('thickness'), design('index'), note('Mean of air and glass by default')),
+        disclosure(store, 'modeling-antenna', 'More settings', design('radius'), design('thickness'), design('index')),
         h('h3', {}, 'Ageing scenario'), scenario('wear'),
-        note('Wear is a hypothetical input. The pulse count never drives it.'),
         disclosure(store, 'modeling-ageing', 'More settings', scenario('pulses'),
           read('Exposure time', (s) => formatSeconds(exposureSeconds(s.design, s.scenario))))]
     case 'current':
-      return [note('The antenna turns the optical waveform into a current that depends on the carrier-envelope phase (CEP). Values are estimates from a Fowler-Nordheim law.'),
-        read('Response amplitude', (s) => formatCurrent(activeResult(s).emissionSummary.cepAmplitude)),
+      return [read('Response amplitude', (s) => formatCurrent(activeResult(s).emissionSummary.cepAmplitude)),
         read('Response at the selected CEP', (s) => formatCurrent(activeResult(s).cepResponse(s.design.cep))),
         read('Local field at the pulse centre', (s) => `${activeResult(s).localWaveform(0).toFixed(1)} V/nm`, () => activeResult(store.get()).provenance.field)]
     default:
@@ -108,7 +106,7 @@ const experimental: Panel = (store, step, add) => {
       const settings = (['lambda', 'duration', 'energy', 'cep', 'pol', 'rep'] as const).map((k) =>
         read(RANGES[k].label, () => `${record().design[k]} ${RANGES[k].unit}`))
       return [control('targetCep'), control('targetCeo'),
-        disclosure(store, 'experimental-laser', 'More settings', note('Laser settings from the antenna record, read-only.'), ...settings)]
+        disclosure(store, 'experimental-laser', 'More settings', ...settings)]
     }
     case 'antenna':
       return [add(assetSelect(store)),
@@ -122,8 +120,7 @@ const experimental: Panel = (store, step, add) => {
         disclosure(store, 'experimental-antenna', 'More settings', h('h3', {}, 'Record history'), add(historyList(store)))]
     case 'current': {
       const amplitude = (sensitivity: number, s: AppState) => formatCurrent((activeResult(s).emissionSummary.cepAmplitude * sensitivity) / 100)
-      return [note('Synthetic current. No instrument is connected.'),
-        add(result(() => 'estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
+      return [add(result(() => 'estimated', 'Predicted amplitude', () => amplitude(record().refSensitivity, store.get()))),
         mock('Measured amplitude (mock)', (s) => (residualPct(activeResult(s), s.session) === null ? '—' : amplitude(s.session.record.sensitivity, s))),
         mock('Difference, RMS over predicted', (s) => {
           const residual = residualPct(activeResult(s), s.session)

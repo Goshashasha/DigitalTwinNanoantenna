@@ -34,7 +34,7 @@ export function mountBench(el: HTMLElement, store: Store): void {
   })
 
   const block = disclosure(store, 'bench', 'Test bench',
-    h('p', { className: 'note' }, 'Simulated disturbances of the mock hardware.'), reason,
+    reason,
     h('div', { className: 'presets' }, ...buttons.map((b) => h('div', {}, b.button, b.why))),
     disclosure(store, 'bench-values', 'More settings', ...injections.flatMap((i) => [i.field.el, i.inject])))
   el.append(block)

@@ -313,3 +313,39 @@ test('header buttons open one panel at a time, and the 3D view takes the room wh
   await panel(page, 'log')
   await expect(page.locator('.events')).toBeVisible()
 })
+
+test('every view folds to its name, gives its room to the others and stays folded', async ({ page }) => {
+  const fold = (id: string) => page.locator(`[data-tour="fold-${id}"]`)
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+  const before = { scene: await box('.scene'), charts: await box('.charts'), center: await box('.center') }
+  await fold('charts').click()
+  await expect(page.locator('.chart-panel')).toBeHidden()
+  expect((await box('.scene')).height).toBeGreaterThan(before.scene.height + 150)
+  await fold('charts').click()
+  await fold('scene').click()
+  await expect(page.locator('.viewport')).toBeHidden()
+  await expect(fold('scene')).toBeFocused()
+  expect((await box('.charts')).height).toBeGreaterThan(before.charts.height + 150)
+  await fold('settings').click()
+  await expect(primary(page)).toBeHidden()
+  expect((await box('.center')).width).toBeGreaterThan(before.center.width + 200)
+  await fold('loop').click()
+  await expect(page.locator('.step-value').first()).toBeHidden()
+  await expect(step(page, 'laser')).toBeVisible() // the steps can still be chosen
+  expect((await box('.center')).y).toBeLessThan(before.center.y - 20)
+  await page.reload()
+  for (const id of ['loop', 'settings', 'scene']) await expect(fold(id)).toHaveAttribute('aria-expanded', 'false')
+  await expect(fold('charts')).toHaveAttribute('aria-expanded', 'true')
+  await fold('scene').click()
+  await expect(page.locator('.labels')).toContainText('10.0 nm gap')
+})
+
+test('a tutorial opens the folded views, and Show me where opens the one folded since', async ({ page }) => {
+  await page.locator('[data-tour="fold-scene"]').click()
+  await page.getByRole('button', { name: 'Start: First steps' }).click()
+  await expect(page.locator('[data-tour="play"]')).toBeVisible()
+  await page.locator('[data-tour="fold-scene"]').click()
+  await expect(page.locator('[data-tour="fold-scene"]')).toHaveClass(/tour-target/)
+  await page.getByRole('button', { name: 'Show me where' }).click()
+  await expect(page.locator('[data-tour="play"]')).toBeFocused()
+})

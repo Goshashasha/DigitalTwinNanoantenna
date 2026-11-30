@@ -12,6 +12,7 @@ export type ModelChart = 'pulse' | 'cep' | 'spectrum' | 'ageing' | 'map'
 export type ExpChart = 'live' | 'history'
 export const PANELS = ['tutorial', 'numbers', 'log', 'help'] as const
 export type PanelId = (typeof PANELS)[number]
+export type FoldId = 'loop' | 'settings' | 'scene' | 'charts'
 export type TutorialId = 'basics' | 'tune' | 'drift' | 'ageing'
 export interface SimState {
   key: string | null // identifies the runs of the design on screen
@@ -24,7 +25,7 @@ export interface AppState {
   selected: Record<Mode, StepId>; timeFs: number; playing: boolean
   view: { kind: 'shape' | 'field' | 'charges'; layer: FieldLayer; camera: 'perspective' | 'top' | 'gap' }
   chart: { modeling: ModelChart; experimental: ExpChart }; session: Session; records: Record<string, AssetRecord>
-  panel: PanelId | null; tutorialsDone: TutorialId[]
+  panel: PanelId | null; folded: FoldId[]; tutorialsDone: TutorialId[]
   moreOpen: string[]; introSeen: boolean; introOpen: boolean; tutorial: TutorialProgress | null; notice: string | null; storageOk: boolean
   sim: SimState; jobs: Jobs | null // null without a runner: everything stays estimated
 }
@@ -68,7 +69,7 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
     view: { kind: 'shape', layer: 'total', camera: 'perspective' },
     chart: { modeling: 'pulse', experimental: 'live' },
     session: createSession(loaded.records['ANT-001']!), records: loaded.records,
-    panel: prefs.panel, tutorialsDone: prefs.tutorialsDone, moreOpen: prefs.moreOpen, introSeen: prefs.introSeen, introOpen: !prefs.introSeen,
+    panel: prefs.panel, folded: prefs.folded, tutorialsDone: prefs.tutorialsDone, moreOpen: prefs.moreOpen, introSeen: prefs.introSeen, introOpen: !prefs.introSeen,
     tutorial: null, notice: null, storageOk: loaded.ok,
     sim: { key: null, status: 'idle', progress: 0, dx: null, draftEnhancement: null }, jobs,
   }
@@ -159,8 +160,8 @@ export function createStore(storage: Storage | null, now: () => string, runner?:
       if (state.pinned && state.pinned !== prev.pinned) completePinned()
       if (state.tutorial !== prev.tutorial) movedOn = false
       else if (state.tutorial?.finished && (state.design !== prev.design || state.scenario !== prev.scenario)) movedOn = true
-      if ((['design', 'scenario', 'panel', 'tutorialsDone', 'moreOpen', 'introSeen', 'tutorial'] as const).some((k) => state[k] !== prev[k]))
-        savePrefs(storage, { ...ownDesign(), panel: state.panel, tutorialsDone: state.tutorialsDone, moreOpen: state.moreOpen, introSeen: state.introSeen })
+      if ((['design', 'scenario', 'panel', 'folded', 'tutorialsDone', 'moreOpen', 'introSeen', 'tutorial'] as const).some((k) => state[k] !== prev[k]))
+        savePrefs(storage, { ...ownDesign(), panel: state.panel, folded: state.folded, tutorialsDone: state.tutorialsDone, moreOpen: state.moreOpen, introSeen: state.introSeen })
       listeners.forEach((fn) => fn(state, prev))
     },
     dispatch(a) {

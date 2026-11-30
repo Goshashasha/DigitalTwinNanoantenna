@@ -15,13 +15,11 @@ test('Modeling: current→twin, twin→decision and decision→laser are broken;
   expect(m.steps.map((s) => [s.id, s.inactive])).toEqual([['laser', false], ['antenna', false], ['current', false], ['twin', true], ['decision', true]])
   expect(m.steps.map((s) => s.label)).toEqual(['Laser', 'Antenna', 'Photocurrent', 'Twin model', 'Decision'])
   expect(m.steps[0]!.value).toContain('1177 nm'); expect(m.steps[1]!.value).toContain('10 nm')
-  expect(m.message).toBe('No physical antenna connected. This is a digital model.')
 })
 
 test('Experimental disconnected: broken; running: active; after a correction: decision→laser active on that tick only', () => {
   const store = open(); setMode(store, 'experimental')
   expect(Object.values(links(store))).toEqual(Array(5).fill('broken'))
-  expect(loopModel(store.get()).message).toContain('Mock hardware')
   act(store, { type: 'connect' }, tick, { type: 'start' }, tick)
   expect(links(store)).toEqual({ 'laser>antenna': 'active', 'antenna>current': 'active', 'current>twin': 'active', 'twin>decision': 'active', 'decision>laser': 'idle' })
   act(store, { type: 'disturb', ceo: 8 }, tick)

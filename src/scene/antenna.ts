@@ -9,6 +9,7 @@ import { REFINED } from '../physics/simulated'
 import { RANGES, type FieldLayer, type FieldMap, type Metal, type PhysicsResult, type Provenance } from '../physics/types'
 import { activeResult, refine, type AppState, type Store } from '../state'
 import { h, ORIGIN, PROVENANCE, setText } from '../ui/dom'
+import { foldButton } from '../ui/fold'
 import { compress, diverging, DIVERGING, gradient, sequential, SEQUENTIAL } from './colormap'
 import { createElectrons, electronCount } from './electrons'
 import { triangleOutline } from './geometry'
@@ -76,7 +77,7 @@ function simOverlay(store: Store): HTMLElement {
   const text = h('span', { role: 'status' }) // announced once, not at every step of the bar
   const bar = h('progress', { max: 1, 'aria-label': 'Simulation progress' }) as HTMLProgressElement
   const refined = h('span', { className: 'sim-refined', role: 'status', tabIndex: -1 })
-  const button = h('button', { type: 'button', 'data-tour': 'refine', onclick: () => refine(store) }, 'Refine')
+  const button = h('button', { type: 'button', 'data-tour': 'refine', title: 'Computes this design again on a finer mesh, to see how much the mesh changes the result. Takes longer.', onclick: () => refine(store) }, 'Refine')
   const el = h('div', { className: 'overlay sim' }, badge, text, bar, button, refined)
   const update = () => {
     const p = simPanel(store.get())
@@ -116,7 +117,7 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const frozen = h('span', { className: 'note' })
 
   el.append(
-    h('div', { className: 'scene-bar' },
+    h('div', { className: 'scene-bar' }, foldButton(store, 'scene', el),
       h('div', { role: 'group', 'aria-label': 'View', className: 'segmented' }, ...kinds.map((k) => k.button)), layer,
       h('div', { role: 'group', 'aria-label': 'Camera', className: 'segmented cameras' }, ...cameras.map((c) => c.button))),
     viewport,
@@ -230,10 +231,9 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
   const tag = (className: string) => { const node = h('span', { className }); labels.append(node); return node }
   const gapLabel = tag('label3d'), scaleLabel = tag('label3d'), lightLabel = tag('label3d'), signs = [tag('label3d sign'), tag('label3d sign')]
   setText(lightLabel, 'Light in the waveguide')
-  const status = h('p', { className: 'overlay scene-status' })
   const legend = h('div', { className: 'overlay legend' })
   const note = h('p', { className: 'overlay scene-note' })
-  viewport.append(canvas, labels, status, legend, note, simulation) // after the canvas: Refine takes the clicks
+  viewport.append(canvas, labels, legend, note, simulation) // after the canvas: Refine takes the clicks
   const anchors = new Map<HTMLElement, Vector3>()
 
   // cameras: perspective and gap share the first, top is orthographic and measures
@@ -266,7 +266,9 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
     renderer.getSize(size)
     for (const [node, at] of anchors) {
       const p = at.clone().project(active())
-      node.style.transform = `translate(${((p.x + 1) / 2) * size.x}px, ${((1 - p.y) / 2) * size.y}px) translate(-50%, -50%)`
+      const half = Math.abs(p.x) < 1 ? node.offsetWidth / 2 + 4 : -Infinity // whole beside the edges while its point is in view
+      const x = Math.min(size.x - half, Math.max(half, ((p.x + 1) / 2) * size.x))
+      node.style.transform = `translate(${x}px, ${((1 - p.y) / 2) * size.y}px) translate(-50%, -50%)`
     }
     canvas.dataset.frames = String(++frames)
   }
@@ -409,8 +411,6 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
       electrons.update(count, direction, gap, radius, thickness, s.timeFs)
     }
 
-    setText(status, s.mode === 'experimental' ? 'Model, not measured' : '')
-    status.hidden = s.mode !== 'experimental'
     setText(note, crossing ? ELECTRONS : '')
     note.hidden = !crossing
     legend.hidden = s.view.kind === 'shape'
@@ -489,12 +489,11 @@ export function mountScene(el: HTMLElement, store: Store): SceneControl | null {
 
 function legendFor(s: AppState, r: PhysicsResult): HTMLElement[] {
   if (s.view.kind === 'shape') return []
-  const badge = h('span', { className: 'badge', 'data-provenance': r.provenance.field }, PROVENANCE[r.provenance.field])
   if (s.view.kind === 'charges')
-    return [h('strong', {}, 'Surface charge'), h('span', {}, '+ and − follow the sign of the local field'), badge]
+    return [h('strong', {}, 'Surface charge'), h('span', {}, '+ and − follow the sign of the local field')]
   const signed = s.view.layer !== 'enhancement'
   const top = signed ? r.field.max[s.view.layer] : Math.max(1, r.field.max[s.view.layer])
-  const bar = h('span', { className: 'ramp' })
+  const bar = h('span', { className: 'ramp', title: 'Square-root color scale' })
   bar.style.background = gradient(signed ? DIVERGING : SEQUENTIAL)
   // on a square-root scale, half of the bar is a quarter of the peak
   const ticks = signed
@@ -502,6 +501,6 @@ function legendFor(s: AppState, r: PhysicsResult): HTMLElement[] {
     : ['1', `${(1 + (top - 1) / 4).toFixed(1)}`, `${top.toFixed(1)}`]
   return [
     h('strong', {}, signed ? `${LAYERS.find(([id]) => id === s.view.layer)![1]} field (${r.units.field === 'normalized' ? 'normalized to the incident peak' : r.units.field})` : 'Enhancement (×)'),
-    bar, h('span', { className: 'ticks' }, ...ticks.map((t) => h('span', {}, t))), h('span', { className: 'note' }, 'Square-root color scale'), badge,
+    bar, h('span', { className: 'ticks' }, ...ticks.map((t) => h('span', {}, t))),
   ]
 }

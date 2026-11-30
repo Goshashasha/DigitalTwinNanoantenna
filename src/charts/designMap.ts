@@ -67,7 +67,7 @@ export const cellAt = (fx: number, fy: number, grid = { gaps: GAPS, lambdas: LAM
 const MARGIN = { left: 52, right: 14, top: 44, bottom: 32 }
 
 export function mapView(store: Store, say: (text: string) => void): View {
-  const canvas = h('canvas', { tabIndex: 0, role: 'img' }) as HTMLCanvasElement
+  const canvas = h('canvas', { tabIndex: 0, role: 'img', title: 'Pick a design to simulate it' }) as HTMLCanvasElement
   const select = h('select', { id: 'map-quantity' },
     h('option', { value: 'enhancement' }, 'Enhancement'), h('option', { value: 'current' }, 'CEP-sensitive current')) as HTMLSelectElement
   select.value = quantity

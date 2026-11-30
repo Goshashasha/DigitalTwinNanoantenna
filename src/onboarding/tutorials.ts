@@ -184,7 +184,8 @@ export function startTutorial(st: Store, id: TutorialId): void {
   }
   const { session } = st.get()
   // the coach stands alone: the panel below it would be a second thing to read
-  st.set({ panel: null, notice: null, tutorial: { id, step: 0, finished: false, saved, baseline: { corrections: session.record.corrections, elapsed: session.elapsed } } })
+  // nothing a step asks for is folded away
+  st.set({ panel: null, folded: [], notice: null, tutorial: { id, step: 0, finished: false, saved, baseline: { corrections: session.record.corrections, elapsed: session.elapsed } } })
   simulate(st)
 }
 

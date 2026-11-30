@@ -1,6 +1,8 @@
 // Chart tabs, comparison button, hover and keyboard readout.
 import type { AppState, ExpChart, ModelChart, Store } from '../state'
 import { h, PROVENANCE, setText, type View } from '../ui/dom'
+import { foldButton } from '../ui/fold'
+import { disclosure } from '../ui/settings'
 import { spec as ageing } from './ageing'
 import { CAPTION, literature, spec as cep } from './cep'
 import { mapView } from './designMap'
@@ -27,10 +29,8 @@ const TABS: Record<'modeling' | 'experimental', Tab[]> = {
       stack('column', ([0, 1] as const).map((i) => plotView(store, () => pulse(store.get())[i], say, setTime(store)))) },
     { id: 'cep', label: 'CEP response', build: (store, say) => stack('row', [plotView(store, () => cep(store.get()), say), literatureView(store)]) },
     { id: 'spectrum', label: 'Spectrum', build: single(spectrum) },
-    { id: 'ageing', label: 'Ageing', build: (store, say) =>
-      stack('column', [plotView(store, () => ageing(store.get()), say), caption('Interpolated from 2D simulations. Hypothetical wear. The signal does not fall steadily.')]) },
-    { id: 'map', label: 'Design map', build: (store, say) =>
-      stack('column', [mapView(store, say), caption('Interpolated from 2D simulations, extrapolated under 5 nm. Pick a design to simulate it.')]) },
+    { id: 'ageing', label: 'Ageing', build: single(ageing) },
+    { id: 'map', label: 'Design map', build: mapView },
   ],
   experimental: [
     { id: 'live', label: 'Live', build: (store, say) => stack('row', [plotView(store, () => live(store.get()), say), dialView(store)]) },
@@ -93,18 +93,17 @@ function plotView(store: Store, make: () => PlotSpec, say: (text: string) => voi
   return { el, update }
 }
 
-const caption = (text: string): View => ({ el: h('p', { className: 'note caption' }, text), update: () => {} })
-
 /** This design beside the published values of Yang 2020. */
 function literatureView(store: Store): View {
   const rows = literature(store.get()).map(([label]) => ({ label, here: h('td'), there: h('td') }))
-  const el = h('div', { className: 'literature' }, h('h3', {}, 'Literature check'),
+  const el = disclosure(store, 'literature', 'Literature check',
     h('table', {},
       h('thead', {}, h('tr', {}, h('td'),
         h('th', { scope: 'col' }, 'This design', h('span', { className: 'badge', 'data-provenance': 'estimated' }, PROVENANCE.estimated)),
         h('th', { scope: 'col' }, 'Yang 2020'))),
       h('tbody', {}, ...rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), r.here, r.there)))),
     h('p', { className: 'note' }, CAPTION))
+  el.className = 'literature'
   const update = () => {
     if (!el.isConnected) return
     literature(store.get()).forEach(([, here, there], i) => { setText(rows[i]!.here, here); setText(rows[i]!.there, there) })
@@ -113,10 +112,9 @@ function literatureView(store: Store): View {
 }
 
 function dialView(store: Store): View {
-  const canvas = h('canvas', { role: 'img' }) as HTMLCanvasElement
+  const canvas = h('canvas', { role: 'img', title: 'Target dashed with its tolerance arc, mock measured solid.' }) as HTMLCanvasElement
   const text = h('p', { className: 'dial-text' })
-  const el = h('div', { className: 'dial' }, h('h3', {}, 'Phase dial'), h('div', { className: 'plot' }, canvas), text,
-    h('p', { className: 'note' }, 'Target dashed with its tolerance arc, mock measured solid.'))
+  const el = h('div', { className: 'dial' }, h('h3', {}, 'Phase dial'), h('div', { className: 'plot' }, canvas), text)
   const update = () => {
     if (!canvas.isConnected) return
     drawDial(canvas, store.get())
@@ -160,7 +158,7 @@ export function mountCharts(el: HTMLElement, store: Store): void {
   })
   const panel = h('div', { role: 'tabpanel', id: 'chart-panel', className: 'chart-panel' })
   const values = h('p', { className: 'readout', 'aria-live': 'polite' })
-  el.append(h('div', { className: 'chart-bar' }, tabs, compare), panel, values)
+  el.append(h('div', { className: 'chart-bar' }, foldButton(store, 'charts', el), tabs, compare), panel, values)
   const say = (text: string) => setText(values, text)
   const select = (id: ChartId) => {
     const { mode, chart } = store.get()

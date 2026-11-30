@@ -102,6 +102,8 @@ test('CEP response shows the literature check', async ({ page }) => {
   await holdSimulation(page)
   await page.getByRole('tab', { name: 'CEP response' }).click()
   const check = page.locator('.literature')
+  await expect(check.locator('table')).toBeHidden()
+  await check.getByText('Literature check').click()
   await expect(check).toContainText('106 fA')
   await expect(check).toContainText('1.3 pA, then 0.36 pA after degradation')
   await expect(check).toContainText('Different device, array of pairs on glass. Order of magnitude only.')

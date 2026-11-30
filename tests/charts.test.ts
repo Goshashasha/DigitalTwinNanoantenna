@@ -53,7 +53,7 @@ test('every spec stays finite at the RANGES corners with the new units, with pol
 test('pulse: incident and local waveform above, forward and reverse emission below, cursor at the time slice', () => {
   const store = open(); store.set({ timeFs: 3.3 })
   const [wave, emission] = pulse(store.get())
-  expect(wave.series.map((s) => s.name)).toEqual(['Incident', 'Local'])
+  expect(wave.series.map((s) => s.name)).toEqual(['Incident (light alone)', 'Local (in the gap)'])
   expect(emission.series.map((s) => s.name)).toEqual(['Forward', 'Reverse direction'])
   expect([wave.y.unit, emission.y.unit]).toEqual(['V/nm', 'µA'])
   expect(emission.y.format!(2.5e-30)).toBe('2.5e-30') // no floor: a weak emission is not printed as 0

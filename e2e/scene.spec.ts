@@ -55,7 +55,7 @@ test('changing Gap changes the image', async ({ page }) => {
 test('moving the time line changes the Field image', async ({ page }) => {
   await holdSimulation(page)
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Field' }).click()
-  await expect(page.locator('.legend')).toContainText('Estimated')
+  await expect(page.locator('.sim .badge')).toHaveText('Estimated')
   await expect(page.getByText('Illustration of the emission rate, not trajectories.')).toBeVisible()
   const before = await picture(page)
   await page.getByLabel('Time (fs)').fill('1.9')
@@ -77,7 +77,6 @@ test('charges show both signs and Experimental says the model is not measured', 
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Charges' }).click()
   await expect(page.locator('.label3d.sign:visible')).toHaveText(['+', '−'])
   await mode(page, 'Experimental')
-  await expect(page.locator('.scene-status')).toHaveText('Model, not measured')
   await expect(canvas(page)).toHaveAttribute('aria-label', /Model, not measured/)
 })
 

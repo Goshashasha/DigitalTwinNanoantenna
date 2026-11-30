@@ -23,7 +23,6 @@ test('the default design is simulated by itself, in workers, and the field plane
   expect(workers.slice(-3)).toEqual(['blob:', 'blob:', 'blob:'])
   await field(page)
   await expect.poll(() => plane(page)).toBe('122|85|610|425')
-  await expect(page.locator('.legend .badge')).toHaveText(SIMULATED)
   await expect(page.getByLabel('Time (fs)')).toHaveAttribute('step', '0.5')
   await page.getByLabel('Time (fs)').focus()
   await page.keyboard.press('ArrowRight')
@@ -118,7 +117,8 @@ test('a worker that cannot start leaves the estimate, a sentence and the control
   await numberInput(page, 'gap').fill('25')
   await expect(step(page, 'antenna')).toContainText('25 nm gap')
   await field(page)
-  await expect(page.locator('.legend')).toContainText('Estimated')
+  await expect(page.locator('.legend')).toContainText('Total field')
+  await expect(badge(page)).toHaveText('Estimated')
 })
 
 test('a worker that dies reports failed and keeps the estimate', async ({ page }) => {
@@ -148,10 +148,7 @@ test('spectrum, ageing, key numbers and design map keep estimates and simulation
   await numberInput(page, 'gap').press('Enter')
   await simulated(page)
   await expect(page.locator('.metrics')).toContainText(/vs reference -\d+\.\d\d×/)
-  await page.getByRole('tab', { name: 'Ageing' }).click()
-  await expect(page.getByText('Interpolated from 2D simulations. Hypothetical wear. The signal does not fall steadily.')).toBeVisible()
-  await page.getByRole('tab', { name: 'Design map' }).click()
-  await expect(page.getByText('Interpolated from 2D simulations, extrapolated under 5 nm. Pick a design to simulate it.')).toBeVisible()
+  await expect(page.locator('.assumptions')).toContainText('Ageing and Design map are interpolated from 2D simulations, extrapolated under 5 nm.')
 })
 
 test('Experimental simulates the registered antenna when it is opened, and not at each tick', async ({ page }) => {
