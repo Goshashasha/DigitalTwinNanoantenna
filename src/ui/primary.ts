@@ -1,6 +1,6 @@
 // One primary action that follows the state (spec 5.4).
 import { DEFAULT_DESIGN, DEFAULT_SCENARIO } from '../physics/types'
-import type { Store } from '../state'
+import { simulate, type Store } from '../state'
 import type { Status } from '../twin/session'
 import { h, setText } from './dom'
 
@@ -17,7 +17,10 @@ export function mountPrimary(el: HTMLElement, store: Store): void {
     type: 'button', className: 'primary', 'data-tour': 'primary',
     onclick: () => {
       const { mode, session } = store.get()
-      if (mode === 'modeling') return store.set({ design: { ...DEFAULT_DESIGN }, scenario: { ...DEFAULT_SCENARIO } })
+      if (mode === 'modeling') {
+        store.set({ design: { ...DEFAULT_DESIGN }, scenario: { ...DEFAULT_SCENARIO } })
+        return simulate(store)
+      }
       const { action } = BY_STATUS[session.status]
       if (action) store.dispatch({ type: action })
     },

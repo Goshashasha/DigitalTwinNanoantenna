@@ -89,6 +89,18 @@ test('holding an arrow key on a slider starts one simulation, after the key is l
   expect(workers).toBe(3)
 })
 
+test('Reset design simulates the design it brings back', async ({ page }) => {
+  test.slow()
+  // a visit that starts on another design: the default one has never been computed
+  await numberInput(page, 'gap').fill('25')
+  await page.reload()
+  await simulated(page)
+  await primary(page).click()
+  await expect(numberInput(page, 'gap')).toHaveValue('10')
+  await expect(badge(page)).toHaveText('Estimated')
+  await simulated(page)
+})
+
 test('a 4 nm gap is unavailable, with the reason, and stays estimated', async ({ page }) => {
   await numberInput(page, 'gap').fill('4')
   await expect(panel(page)).toContainText('The gap is too small for the 2D mesh (under 5 nm).')
